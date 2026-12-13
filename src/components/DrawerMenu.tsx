@@ -55,6 +55,7 @@ export const DrawerMenu: React.FC<DrawerMenuProps> = ({
     { id: 'azkar', label: t.navAzkar || 'حصن المسلم والأذكار', desc: isRtl ? 'أذكار الصباح والمساء والنوم' : 'Morning, evening & sleep adhkar' },
     { id: 'tasbih', label: t.navTasbih || 'المسبحة الإلكترونية', desc: isRtl ? 'عداد التسبيح والاستغفار' : 'Digital tasbih counter' },
     { id: 'asma', label: t.navAsma || 'أسماء الله الحسنى', desc: isRtl ? 'التدبر والمعاني والنطق' : '99 Names & reflections' },
+    { id: 'board', label: isRtl ? 'لوحة الختمات' : 'Khatma leaderboard', desc: isRtl ? 'الأكثر ختماً للقرآن — سجّل اسمك' : 'Most khatmas — add your name' },
     { id: 'support', label: t.navSupport || 'ادعم التطبيق', desc: isRtl ? 'صدقة جارية لاستمرار التطبيق' : 'Support ad-free development' },
     { id: 'about', label: isRtl ? 'عن التطبيق والمصادر' : 'About & Sources', desc: isRtl ? 'مصدر نص القرآن والتلاوات' : 'Tanzil text & audio credits' },
   ];

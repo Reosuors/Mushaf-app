@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // The server API (اسأل chat) is never cached: always the live answer
+  // The server API is never cached: always the live answer
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   // The download page (/download) is its own page, not the app: never cached, never answered with the app shell

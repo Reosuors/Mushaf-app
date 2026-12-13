@@ -1,0 +1,20 @@
+name = "mushaf-khatma-board"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+WEB_ORIGINS = "https://mishafapp32.vercel.app"
+
+[[d1_databases]]
+binding = "MUSHAF_BOARD"
+database_name = "mushaf-khatma-board"
+# Local-only placeholder. Set to the ID returned when provisioning in the operator's own account.
+database_id = "dc35ddb7-e041-4e38-a281-94be5a5c474f"
+
+[[ratelimits]]
+name = "BOARD_RATE"
+namespace_id = "1270319"
+simple = { limit = 15, period = 60 }
+
+[triggers]
+crons = ["18 2 * * *"]

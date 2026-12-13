@@ -6,6 +6,7 @@ import {
   getNotificationPermissionStatus,
 } from '../utils/prayerNotifications';
 import { requestNotificationPermission as requestNativeOrWebNotificationPermission } from '../utils/permissions';
+import { loadReminderSettings, saveReminderSettings, syncReminderNotifications, DailyReminderSettings } from '../utils/dailyReminders';
 import {
   ADHAN_SOUND_OPTIONS,
   AdhanSoundType,
@@ -33,6 +34,8 @@ import {
   Music,
   Trash2,
   FileAudio,
+  Sunrise,
+  BookOpen,
 } from 'lucide-react';
 
 interface AdhanSettingsModalProps {
@@ -51,6 +54,7 @@ export const AdhanSettingsModal: React.FC<AdhanSettingsModalProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
 
   const [settings, setSettings] = useState<AdhanSettings>(loadAdhanSettings);
+  const [reminders, setReminders] = useState<DailyReminderSettings>(loadReminderSettings);
   const [permission, setPermission] = useState<NotificationPermission>(getNotificationPermissionStatus);
   const [playingPreview, setPlayingPreview] = useState<AdhanSoundType | null>(null);
   const [customFileName, setCustomFileName] = useState<string | null>(null);
@@ -211,6 +215,18 @@ export const AdhanSettingsModal: React.FC<AdhanSettingsModalProps> = ({
     }
   };
 
+  const updateReminders = (patch: Partial<DailyReminderSettings>) => {
+    setReminders((prev) => {
+      const next = { ...prev, ...patch };
+      saveReminderSettings(next);
+      if ((patch.ayahEnabled || patch.readingEnabled) && permission !== 'granted') {
+        handleRequestPermission();
+      }
+      void syncReminderNotifications(next);
+      return next;
+    });
+  };
+
   return (
     <div
       id="adhan-settings-modal"
@@ -274,6 +290,74 @@ export const AdhanSettingsModal: React.FC<AdhanSettingsModalProps> = ({
           >
             <span className="w-4.5 h-4.5 rounded-full bg-white shadow-md block" />
           </button>
+        </div>
+
+        {/* Daily reminders: Ayah of the Day + reading ward */}
+        <div className="bg-[var(--bg3)]/70 backdrop-blur-lg border border-[var(--border2)] rounded-2xl p-3.5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--gold)]" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--gold2)]">
+              {isRtl ? 'تذكيرات يومية' : 'Daily reminders'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sunrise className="w-4 h-4 text-[var(--gold)] shrink-0" />
+              <div className="min-w-0">
+                <span className="text-[0.72rem] sm:text-[0.8rem] font-bold text-[var(--text)] block truncate">
+                  {isRtl ? 'آية اليوم كل صباح' : 'Ayah of the Day each morning'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="time"
+                value={reminders.ayahTime}
+                onChange={(e) => updateReminders({ ayahTime: e.target.value })}
+                className="bg-[var(--bg4)] border border-[var(--border2)] rounded-lg px-1.5 py-1 text-[0.72rem] text-[var(--text)]"
+                dir="ltr"
+              />
+              <button
+                onClick={() => updateReminders({ ayahEnabled: !reminders.ayahEnabled })}
+                className={`w-11 h-6 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+                  reminders.ayahEnabled ? 'bg-emerald-500 justify-end' : 'bg-[var(--bg4)] justify-start'
+                }`}
+                aria-label={isRtl ? 'تفعيل تذكير آية اليوم' : 'Toggle Ayah of the Day reminder'}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-md block" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="w-4 h-4 text-[var(--gold)] shrink-0" />
+              <div className="min-w-0">
+                <span className="text-[0.72rem] sm:text-[0.8rem] font-bold text-[var(--text)] block truncate">
+                  {isRtl ? 'تذكير الورد اليومي' : 'Daily reading goal reminder'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="time"
+                value={reminders.readingTime}
+                onChange={(e) => updateReminders({ readingTime: e.target.value })}
+                className="bg-[var(--bg4)] border border-[var(--border2)] rounded-lg px-1.5 py-1 text-[0.72rem] text-[var(--text)]"
+                dir="ltr"
+              />
+              <button
+                onClick={() => updateReminders({ readingEnabled: !reminders.readingEnabled })}
+                className={`w-11 h-6 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+                  reminders.readingEnabled ? 'bg-emerald-500 justify-end' : 'bg-[var(--bg4)] justify-start'
+                }`}
+                aria-label={isRtl ? 'تفعيل تذكير الورد' : 'Toggle reading reminder'}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-md block" />
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Browser Permission Prompt Banner */}

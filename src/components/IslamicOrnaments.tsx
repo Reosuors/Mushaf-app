@@ -446,6 +446,22 @@ export const SectionIcon: React.FC<{
           />
         </svg>
       );
+    case 'board':
+      // Khatma leaderboard: a small trophy over an open book
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path
+            d="M8 4H16V8.5C16 10.8 14.2 12.5 12 12.5C9.8 12.5 8 10.8 8 8.5V4Z"
+            stroke="currentColor"
+            strokeWidth={sw}
+            strokeLinejoin="round"
+            fill={active ? 'currentColor' : 'none'}
+            fillOpacity={active ? 0.16 : 0}
+          />
+          <path d="M8 5.5H5.5C5.5 8 6.6 9.6 8.3 10M16 5.5H18.5C18.5 8 17.4 9.6 15.7 10" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" />
+          <path d="M12 12.5V15M8.5 19.5C8.5 17 10 15.5 12 15.5C14 15.5 15.5 17 15.5 19.5H8.5Z" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case 'about':
     default:
       return (

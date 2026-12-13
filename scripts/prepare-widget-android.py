@@ -25,7 +25,7 @@ if "WidgetBridgePlugin" not in text:
     )
     text = text.replace(
         "import com.getcapacitor.BridgeActivity;",
-        "import com.getcapacitor.BridgeActivity;\n\nimport com.ahmad.mushaf.WidgetBridgePlugin;\nimport com.ahmad.mushaf.PlayBillingPlugin;",
+        "import com.getcapacitor.BridgeActivity;\n\nimport com.ahmad.mushaf.WidgetBridgePlugin;\nimport com.ahmad.mushaf.PlayBillingPlugin;\nimport com.ahmad.mushaf.AudioServicePlugin;",
         1,
     )
     text = text.replace(
@@ -35,6 +35,7 @@ if "WidgetBridgePlugin" not in text:
         "    public void onCreate(Bundle savedInstanceState) {\n"
         "        registerPlugin(WidgetBridgePlugin.class);\n"
         "        registerPlugin(PlayBillingPlugin.class);\n"
+        "        registerPlugin(AudioServicePlugin.class);\n"
         "        super.onCreate(savedInstanceState);\n"
         "    }",
         1,
@@ -47,6 +48,8 @@ permissions = """    <uses-permission android:name=\"android.permission.ACCESS_C
     <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />
     <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />
     <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />
+    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />
+    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\" />
 """
 if "android.permission.ACCESS_FINE_LOCATION" not in text:
     start = text.find(">", text.find("<manifest ")) + 1
@@ -77,6 +80,14 @@ receivers = """        <receiver
 """
 if "android:name=\".PrayerWidgetProvider\"" not in text:
     text = text.replace("</application>", receivers + "    </application>", 1)
+service = """        <service
+            android:name=\".PlaybackService\"
+            android:exported=\"false\"
+            android:foregroundServiceType=\"mediaPlayback\"
+            android:stopWithTask=\"true\" />
+"""
+if "android:name=\".PlaybackService\"" not in text:
+    text = text.replace("</application>", service + "    </application>", 1)
 manifest.write_text(text)
 
 # Google Play Billing Library (Play requires version 8 or later; 9.x is current).

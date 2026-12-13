@@ -1,4 +1,4 @@
-export type Section = 'prayer' | 'quran' | 'azkar' | 'tasbih' | 'asma' | 'support' | 'about' | 'ruqyah';
+export type Section = 'prayer' | 'quran' | 'azkar' | 'tasbih' | 'asma' | 'support' | 'about' | 'ruqyah' | 'board';
 
 export interface SurahMeta {
   n: number;
@@ -102,6 +102,8 @@ export interface AppTheme {
   colors: [string, string, string, string] | string[];
   vars: Record<string, string>;
   descAr?: string;
+  /** The layout design this theme switches the app to (section placement + presentation change together). */
+  design?: DesignStyleId;
   light?: boolean;
   preview?: {
     bg: string;

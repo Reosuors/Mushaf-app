@@ -25,6 +25,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'tasbih', label: t.navTasbih || 'التسبيح' },
     { id: 'asma', label: t.navAsma || 'الأسماء' },
     { id: 'ruqyah', label: isRtl ? 'الرقية' : 'Ruqyah' },
+    { id: 'board', label: isRtl ? 'الختمات' : 'Khatmas' },
     { id: 'support', label: t.navSupport || 'ادعمنا' },
   ];
 

@@ -31,7 +31,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     static final String[] KEYS = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
     static final String[] NAMES_AR = { "\u0627\u0644\u0641\u062C\u0631", "\u0627\u0644\u0638\u0647\u0631", "\u0627\u0644\u0639\u0635\u0631", "\u0627\u0644\u0645\u063A\u0631\u0628", "\u0627\u0644\u0639\u0634\u0627\u0621" };
     static final int[] ROW_IDS = { R.id.p_fajr, R.id.p_dhuhr, R.id.p_asr, R.id.p_maghrib, R.id.p_isha };
-    private static final int GOLD = Color.parseColor("#D4AF37");
+    // accent colour comes from the user's widget colour setting (WidgetTheme)
     private static final int TEXT = Color.parseColor("#F5EEDB");
 
     @Override
@@ -127,6 +127,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         int size = sizeClass(mgr, id);
         int layout = size == 0 ? R.layout.widget_prayer_small : size == 1 ? R.layout.widget_prayer : R.layout.widget_prayer_large;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
+        int accent = WidgetTheme.accent(context);
+        v.setImageViewBitmap(R.id.widget_bg, WidgetTheme.glassBitmap(context, 480, 320));
         String city = p.getString("city", "");
         v.setTextViewText(R.id.p_city, city.length() > 0 ? city : "\u0627\u0641\u062A\u062D \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0648\u0627\u062E\u062A\u0631 \u0645\u062F\u064A\u0646\u062A\u0643");
 
@@ -146,6 +148,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         }
 
         if (next >= 0) {
+            v.setTextColor(R.id.p_next_name, WidgetTheme.lighter(accent, 0.15f));
             v.setTextViewText(R.id.p_next_name, NAMES_AR[next]);
             v.setTextViewText(R.id.p_next_time, times[next]);
             v.setChronometer(R.id.p_countdown, SystemClock.elapsedRealtime() + (nextAt - now), null, true);
@@ -158,7 +161,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         if (size > 0) {
             for (int i = 0; i < 5; i++) {
                 v.setTextViewText(ROW_IDS[i], NAMES_AR[i] + "\n" + (times[i].length() > 0 ? times[i] : "--:--"));
-                v.setTextColor(ROW_IDS[i], i == next ? GOLD : TEXT);
+                v.setTextColor(ROW_IDS[i], i == next ? accent : TEXT);
             }
         }
         if (stale && size == 2) v.setTextViewText(R.id.p_city, city + " \u00B7 \u2026");

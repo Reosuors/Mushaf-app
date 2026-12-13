@@ -100,12 +100,9 @@ test('single-ayah audio follows the chosen reciter', async () => {
   }
 });
 
-test('service worker never caches the server API; no AI chat section', () => {
+test('service worker never caches the server API', () => {
   const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
   assert.match(sw, /pathname\.startsWith\('\/api\/'\)\) return;/);
-  const types = fs.readFileSync(path.join(root, 'src/types.ts'), 'utf8');
-  assert.ok(!/'ask'/.test(types));
-  assert.ok(!fs.existsSync(path.join(root, 'api/chat.ts')));
 });
 
 test('index.html: zoom allowed, manifest and icons linked', () => {

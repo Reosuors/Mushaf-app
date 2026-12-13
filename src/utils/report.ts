@@ -1,11 +1,17 @@
-// "إبلاغ عن مشكلة": client side. Reports go to /api/report on the Vercel site (the packaged apps call it remotely).
+// "إبلاغ عن مشكلة": client side. Reports go to /api/report on the shared Cloudflare Worker (no Vercel setup);
+// the old Vercel site remains the fallback for builds without a deployed endpoint.
 // Tickets are anonymous: their random ids live only in this device's localStorage.
+
+import { DEPLOYED_SUPPORT_URL } from '../data/supportEndpoint';
 
 export const VERCEL_ORIGIN = 'https://mishafapp32.vercel.app';
 const IS_NATIVE = !!(window as any).Capacitor?.isNativePlatform?.();
 const IS_DESKTOP = location.protocol === 'app:' || location.protocol === 'file:' || /Electron/i.test(navigator.userAgent);
 export const IS_PACKAGED_APP = IS_NATIVE || IS_DESKTOP;
-export const API_BASE = IS_PACKAGED_APP ? VERCEL_ORIGIN : '';
+const DEPLOYED = DEPLOYED_SUPPORT_URL.trim().replace(/\/$/, '');
+export const API_BASE = import.meta.env.DEV
+  ? ((import.meta.env.VITE_SUPPORT_URL as string | undefined) || '').replace(/\/$/, '')
+  : DEPLOYED || (IS_PACKAGED_APP ? VERCEL_ORIGIN : '');
 export const REPORT_API = API_BASE + '/api/report';
 export const PLATFORM: 'web' | 'android' | 'desktop' = IS_NATIVE ? 'android' : IS_DESKTOP ? 'desktop' : 'web';
 export const APP_VERSION: string = (import.meta as any).env?.VITE_APP_VERSION || '1.1.0';

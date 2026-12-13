@@ -29,6 +29,7 @@ const TILES: { id: Section | 'juz' | 'search' | 'khatmah'; icon: string; label: 
   { id: 'tasbih', icon: '📿', label: 'التسبيح' },
   { id: 'search', icon: '🔎', label: 'بحث في القرآن' },
   { id: 'asma', icon: '☪️', label: 'أسماء الله' },
+  { id: 'board', icon: '🏆', label: 'لوحة الختمات' },
 ];
 
 export const DesignHome: React.FC<HomeProps> = ({ design, onSelectSurah, onSelectSection, onOpenGlobalSearch, onOpenKhatmah, onOpenDrawer }) => {

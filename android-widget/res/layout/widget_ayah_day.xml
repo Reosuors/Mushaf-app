@@ -1,17 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_bg_glass" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:gravity="center" android:layoutDirection="rtl"
-    android:background="@drawable/widget_background" android:padding="14dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="۞ آية اليوم"
-            android:textColor="#FFD4AF37" android:textSize="14sp" android:textStyle="bold" />
-    <TextView android:id="@+id/widget_surah_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:background="@drawable/widget_badge" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp"
-        android:textColor="#FFD4AF37" android:textSize="11sp" android:textStyle="bold" android:text="آية اليوم" />
+    android:padding="14dp">
+    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@drawable/widget_glass_highlight" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="۞ آية اليوم"
+            android:textColor="#FFE6C875" android:textSize="14sp" android:textStyle="bold" android:letterSpacing="0.02" />
+        <TextView android:id="@+id/widget_surah_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:background="@drawable/widget_badge_glass" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="3dp" android:paddingBottom="3dp"
+            android:textColor="#FFF6E8BE" android:textSize="11sp" android:textStyle="bold" android:text="آية اليوم" />
     </LinearLayout>
-    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="6dp" android:layout_marginBottom="4dp" android:src="@drawable/widget_gold_line" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <TextView android:id="@+id/widget_ayah_text" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center" android:textColor="#FFF5EEDB" android:textSize="16sp" android:maxLines="4" android:ellipsize="end"
-        android:lineSpacingMultiplier="1.25" android:textDirection="rtl" android:text="" />
+    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="6dp" android:src="@drawable/widget_gold_line" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
+        <ImageView android:layout_width="3dp" android:layout_height="match_parent" android:layout_marginEnd="10dp" android:src="@drawable/widget_accent_bar" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/widget_ayah_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:gravity="center" android:textColor="#FFF5EEDB" android:textSize="16sp" android:maxLines="4" android:ellipsize="end"
+            android:lineSpacingMultiplier="1.3" android:textDirection="rtl" android:text="" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:layout_marginTop="4dp"
+        android:text="✦ ✦ ✦" android:textColor="#66D4AF37" android:textSize="8sp" android:letterSpacing="0.3" android:importantForAccessibility="no" />
 </LinearLayout>
+</FrameLayout>

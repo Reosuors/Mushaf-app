@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="مصحف — حمّل التطبيق مجاناً لجميع الأجهزة">
 <meta property="og:description" content="أندرويد • آيفون • ويندوز • ماك • الويب — القرآن الكريم بالرسم العثماني مع التلاوة ومواقيت الصلاة والأذكار. مجاني وبدون إعلانات.">
-<meta property="og:image" content="https://mishafapp32.vercel.app/download/og.jpg?v=1.0.36">
+<meta property="og:image" content="https://mishafapp32.vercel.app/download/og.jpg?v=1.1.0">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://mishafapp32.vercel.app/download">
@@ -55,7 +55,7 @@ section{padding:34px 0}
 h2{font-size:clamp(22px,5vw,28px);margin:0 0 6px;color:var(--gold2);text-align:center}
 .sub{color:var(--text2);text-align:center;margin:0 0 22px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
-.card{background:linear-gradient(180deg,var(--bg2),var(--bg));border:1px solid var(--border);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:10px;position:relative}
+.card{background:linear-gradient(168deg,rgba(31,41,37,.72),rgba(17,22,20,.82));backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(212,175,55,.22);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:10px;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 16px 40px -18px rgba(0,0,0,.7)}.card:before{content:"";position:absolute;inset-inline:12%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);pointer-events:none}
 .card.mine{border-color:var(--gold);box-shadow:0 0 0 1px rgba(201,168,76,.35),0 12px 40px rgba(201,168,76,.12)}
 .card .mine-tag{display:none;position:absolute;top:14px;inset-inline-end:14px;font-size:12px;background:var(--gold);color:#141006;font-weight:800;padding:2px 10px;border-radius:999px}
 .card.mine .mine-tag{display:block}
@@ -68,7 +68,7 @@ h2{font-size:clamp(22px,5vw,28px);margin:0 0 6px;color:var(--gold2);text-align:c
 .steps b{color:var(--text)}
 .note{font-size:13px;color:var(--text2);background:var(--bg3);border:1px dashed var(--border);border-radius:12px;padding:8px 12px}
 .feat{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-.f{display:flex;gap:12px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px}
+.f{display:flex;gap:12px;align-items:flex-start;background:rgba(23,30,27,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(212,175,55,.14);border-radius:16px;padding:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 .f .em{font-size:24px;line-height:1.2}
 .f b{display:block;font-size:15px}
 .f span{color:var(--text2);font-size:13px}
@@ -76,7 +76,7 @@ h2{font-size:clamp(22px,5vw,28px);margin:0 0 6px;color:var(--gold2);text-align:c
 .shots{display:flex;gap:18px;justify-content:center;overflow-x:auto;padding:6px 4px 14px;scroll-snap-type:x mandatory}
 .phone{flex:0 0 auto;width:min(62vw,230px);border-radius:30px;padding:7px;background:#000;border:1px solid rgba(212,175,55,.35);box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(201,168,76,.15);scroll-snap-align:center}
 .phone img{display:block;width:100%;height:auto;border-radius:24px}
-.qr{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:22px}
+.qr{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap;background:rgba(23,30,27,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(212,175,55,.2);border-radius:var(--r);padding:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 .qr .code{width:180px;height:180px;background:#fff;border-radius:16px;padding:10px}
 .qr .code svg{width:100%;height:100%;display:block}
 .qr .txt{max-width:360px;text-align:center}
@@ -99,7 +99,7 @@ footer a{color:var(--text2)}
     <h1 data-en="Mushaf">مصحف</h1>
     <p class="lead" data-en="The Holy Quran in Uthmani script, with recitation, prayer times, adhkar and ruqyah — completely free and ad-free.">القرآن الكريم بالرسم العثماني، مع التلاوة ومواقيت الصلاة والأذكار والرقية — مجاني بالكامل وبدون إعلانات.</p>
     <div class="badges">
-      <span class="badge"><span data-en="Version">الإصدار</span> <b class="ltr" id="ver">1.0.36</b></span>
+      <span class="badge"><span data-en="Version">الإصدار</span> <b class="ltr" id="ver">1.1.0</b></span>
       <span class="badge" data-en="Android • iPhone • Windows • Mac • Web">أندرويد • آيفون • ويندوز • ماك • ويب</span>
     </div>
     <div class="cta">
@@ -179,13 +179,16 @@ footer a{color:var(--text2)}
       <div class="f"><span class="em">📖</span><div><b data-en="The full Mushaf">المصحف كاملاً</b><span data-en="In Uthmani script, with a page view and search">بالرسم العثماني، مع عرض الصفحات والبحث</span></div></div>
       <div class="f"><span class="em">🎧</span><div><b data-en="Listen to recitations">الاستماع للتلاوة</b><span data-en="Choose your reciter; each ayah is highlighted as it's recited">اختر القارئ، والآية بتتظلّل وقت تلاوتها</span></div></div>
       <div class="f"><span class="em">📚</span><div><b data-en="Tafsir">التفسير</b><span data-en="Tafsir and translations for every ayah">تفسير وترجمات لكل آية</span></div></div>
-      <div class="f"><span class="em">🔁</span><div><b data-en="Memorise">الحفظ</b><span data-en="Ayah repeat and a memorisation test, plus a khatmah plan">تكرار الآيات واختبار الحفظ، وخطة للختمة</span></div></div>
+      <div class="f"><span class="em">🔁</span><div><b data-en="Memorise">الحفظ</b><span data-en="Hide-and-reveal verses, repeat and a memorisation test, plus a khatmah plan">وضع إخفاء الآيات وإظهارها للتسميع، تكرار الآيات واختبار الحفظ، وخطة للختمة</span></div></div>
+      <div class="f"><span class="em">🌅</span><div><b data-en="Daily reminders">تذكيرات يومية</b><span data-en="Ayah of the Day every morning, and an evening reading-goal reminder">آية اليوم كل صباح، وتذكير مسائي بالورد اليومي</span></div></div>
       <div class="f"><span class="em">🕌</span><div><b data-en="Prayer times">مواقيت الصلاة</b><span data-en="Adhan, countdown and Qibla compass">الأذان والعد التنازلي واتجاه القبلة</span></div></div>
       <div class="f"><span class="em">🤲</span><div><b data-en="Adhkar">الأذكار</b><span data-en="Hisn al-Muslim: morning, evening and sleep adhkar">حصن المسلم: أذكار الصباح والمساء والنوم</span></div></div>
       <div class="f"><span class="em">🛡️</span><div><b data-en="Ruqyah">الرقية الشرعية</b><span data-en="Read it or listen with headphones">قراءة أو استماع بالسماعات</span></div></div>
       <div class="f"><span class="em">📿</span><div><b data-en="Tasbih &amp; the 99 Names">المسبحة وأسماء الله الحسنى</b><span data-en="Digital tasbih counter and the Names with explanations">عداد تسبيح إلكتروني، والأسماء مع شرحها</span></div></div>
       <div class="f"><span class="em">🎨</span><div><b data-en="Themes &amp; designs">ثيمات وتصاميم</b><span data-en="Several colour themes and page designs">عدة ثيمات ألوان وتصاميم للصفحة</span></div></div>
-      <div class="f"><span class="em">📲</span><div><b data-en="Home-screen widgets">ويدجت للشاشة الرئيسية</b><span data-en="On Android: Ayah of the Day and prayer times">على أندرويد: آية اليوم ومواقيت الصلاة</span></div></div>
+      <div class="f"><span class="em">🏆</span><div><b data-en="Khatma leaderboard">لوحة الختمات</b><span data-en="Register your name and photo; ranked by khatmas">سجّل اسمك وصورتك، والترتيب حسب عدد الختمات</span></div></div>
+      <div class="f"><span class="em">🌙</span><div><b data-en="Background playback">تشغيل بالخلفية</b><span data-en="Recitation keeps playing with the screen locked, with lock-screen controls">التلاوة بتكمّل وشاشتك مقفلة، مع تحكم من شاشة القفل</span></div></div>
+<div class="f"><span class="em">📲</span><div><b data-en="Glass home-screen widgets">ويدجت زجاجي للشاشة الرئيسية</b><span data-en="On Android: Ayah of the Day and prayer times, in a frosted-glass look">على أندرويد: آية اليوم ومواقيت الصلاة بتصميم زجاجي مميز</span></div></div>
       <div class="f"><span class="em">📶</span><div><b data-en="Works offline">بدون إنترنت</b><span data-en="Download what you need and use it anywhere">حمّل اللي بتحتاجه واستعمله بأي مكان</span></div></div>
       <div class="f"><span class="em">🌍</span><div><b data-en="Several languages">عدة لغات</b><span data-en="Arabic, English, Urdu, Persian and Bengali">العربية والإنجليزية والأردية والفارسية والبنغالية</span></div></div>
     </div>
@@ -195,9 +198,9 @@ footer a{color:var(--text2)}
     <h2 data-en="Screenshots">صور من التطبيق</h2>
     <p class="sub" data-en="Real screens from the app.">لقطات حقيقية من التطبيق.</p>
     <div class="shots">
-      <div class="phone"><img src="/download/shot1.webp?v=1.0.36" alt="الصفحة الرئيسية لتطبيق مصحف" data-en-alt="Mushaf home screen" width="520" height="1125" loading="lazy"></div>
-      <div class="phone"><img src="/download/shot2.webp?v=1.0.36" alt="صفحة من المصحف" data-en-alt="A Mushaf page" width="520" height="1125" loading="lazy"></div>
-      <div class="phone"><img src="/download/shot3.webp?v=1.0.36" alt="مواقيت الصلاة" data-en-alt="Prayer times" width="520" height="1125" loading="lazy"></div>
+      <div class="phone"><img src="/download/shot1.webp?v=1.1.0" alt="الصفحة الرئيسية لتطبيق مصحف" data-en-alt="Mushaf home screen" width="520" height="1125" loading="lazy"></div>
+      <div class="phone"><img src="/download/shot2.webp?v=1.1.0" alt="صفحة من المصحف" data-en-alt="A Mushaf page" width="520" height="1125" loading="lazy"></div>
+      <div class="phone"><img src="/download/shot3.webp?v=1.1.0" alt="مواقيت الصلاة" data-en-alt="Prayer times" width="520" height="1125" loading="lazy"></div>
     </div>
   </section>
 
@@ -229,7 +232,7 @@ footer a{color:var(--text2)}
 </main>
 
 <footer><div class="wrap">
-  <p><span data-en="Mushaf — free and ad-free.">مصحف — مجاني وبدون إعلانات.</span> <span data-en="Version">الإصدار</span> <span class="ltr" id="ver2">1.0.36</span></p>
+  <p><span data-en="Mushaf — free and ad-free.">مصحف — مجاني وبدون إعلانات.</span> <span data-en="Version">الإصدار</span> <span class="ltr" id="ver2">1.1.0</span></p>
   <p><a href="https://github.com/Reosuors/Mushaf-app/releases" data-en="All versions">كل الإصدارات</a> · <a href="https://mishafapp32.vercel.app" class="ltr">mishafapp32.vercel.app</a></p>
 </div></footer>
 <script src="/download/app.js" defer></script>

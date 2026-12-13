@@ -38,6 +38,7 @@ const AzkarSection = React.lazy(() => import('./components/AzkarSection').then((
 const TasbihSection = React.lazy(() => import('./components/TasbihSection').then((m) => ({ default: m.TasbihSection })));
 const AsmaSection = React.lazy(() => import('./components/AsmaSection').then((m) => ({ default: m.AsmaSection })));
 const AboutSection = React.lazy(() => import('./components/AboutSection').then((m) => ({ default: m.AboutSection })));
+const LeaderboardSection = React.lazy(() => import('./components/LeaderboardSection').then((m) => ({ default: m.LeaderboardSection })));
 const SupportSection = React.lazy(() => import('./components/SupportSection').then((m) => ({ default: m.SupportSection })));
 import { RECITERS, loadSavedReciter, saveReciter } from './utils/quranAudio';
 import { getDisplayAyahText } from './utils/quranText';
@@ -45,6 +46,8 @@ import { DesignHome, DesignReader } from './components/Designs';
 import { DESIGN_IDS, QURAN_FONTS } from './data/designStyles';
 import { stopRuqyah } from './utils/ruqyahPlayer';
 import { listenForWidgetLaunch } from './utils/widget';
+import { setBackgroundAudioActive, onNativeAudioCommand } from './utils/backgroundAudio';
+import { syncReminderNotifications, checkWebReminders } from './utils/dailyReminders';
 const RuqyahSection = React.lazy(() => import('./components/RuqyahSection').then((m) => ({ default: m.RuqyahSection })));
 
 const LEGACY_DESIGN: Record<string, DesignStyleId> = { mushaf_classic: 'mushaf_page', drawer_menu: 'drawer', sidebar_dashboard: 'grid', top_navbar: 'modern', portal_hub: 'modern' };
@@ -56,9 +59,28 @@ function initialDesign(): DesignStyleId {
 
 
 
+// Languages the app ships with (src/data/translations.ts).
+const SUPPORTED_LANGS = Object.keys(TRANSLATIONS);
+
+/** Phone language -> app language, used until the user picks a language manually. */
+function detectPhoneLang(): string {
+  try {
+    for (const n of [navigator.language, ...(navigator.languages || [])]) {
+      const code = String(n || '').toLowerCase().split('-')[0];
+      if (SUPPORTED_LANGS.includes(code)) return code;
+    }
+  } catch { /* keep default */ }
+  return 'ar';
+}
+
 export const App: React.FC = () => {
   // 1. Language & Theme State
-  const [lang, setLang] = useState<string>(() => localStorage.getItem('mushaf_lang') || 'ar');
+  // A saved choice always wins (manual override); with no saved choice, follow the phone language.
+  const [lang, setLangState] = useState<string>(() => localStorage.getItem('mushaf_lang') || detectPhoneLang());
+  const setLang = (code: string) => {
+    localStorage.setItem('mushaf_lang', code);
+    setLangState(code);
+  };
   const [currentTheme, setCurrentTheme] = useState<string>(() => {
     const saved = localStorage.getItem('mushaf_theme') || 'dark-gold';
     return THEMES.some((t) => t.id === saved) ? saved : 'dark-gold';
@@ -179,7 +201,6 @@ export const App: React.FC = () => {
   }, [currentDesignStyle]);
 
   useEffect(() => {
-    localStorage.setItem('mushaf_lang', lang);
     const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
@@ -239,6 +260,14 @@ export const App: React.FC = () => {
     };
   });
 
+  // Daily reminders (Ayah of the Day morning notification + evening reading ward reminder)
+  useEffect(() => {
+    void syncReminderNotifications();
+    checkWebReminders();
+    const t = setInterval(() => checkWebReminders(), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
   // Initialize single persistent Audio element (never wiped during re-renders)
   useEffect(() => {
     const audio = new Audio();
@@ -294,6 +323,55 @@ export const App: React.FC = () => {
       audioRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate]);
+
+  // Background & lock-screen playback: Media Session metadata (web) + native foreground service (Android).
+  useEffect(() => {
+    const surahNum = curSurahAudioPlaying.current;
+    const surah = surahNum ? SURAHS.find((s) => s.n === surahNum) : null;
+    const ayahNum = curAyahAudioPlaying.current;
+    const title = surah ? `سورة ${surah.ar}${ayahNum ? ` · الآية ${ayahNum}` : ''}` : 'مصحف';
+    const artist = selectedReciter?.name || '';
+    const ms = (navigator as any).mediaSession;
+    if (ms && typeof (window as any).MediaMetadata !== 'undefined') {
+      try {
+        ms.metadata = new (window as any).MediaMetadata({ title, artist, album: 'مصحف' });
+        ms.playbackState = isPlaying ? 'playing' : 'paused';
+      } catch {
+        /* older WebViews */
+      }
+    }
+    setBackgroundAudioActive(isPlaying, title, artist);
+  }, [isPlaying, currentPlayingAyah, selectedReciter]);
+
+  // Lock-screen / notification controls (Media Session + native notification button).
+  useEffect(() => {
+    const ms = (navigator as any).mediaSession;
+    if (ms) {
+      const on = (action: string, fn: (() => void) | null) => {
+        try {
+          ms.setActionHandler(action, fn);
+        } catch {
+          /* unsupported action */
+        }
+      };
+      on('play', () => audioRef.current?.play().catch(() => {}));
+      on('pause', () => audioRef.current?.pause());
+      on('previoustrack', () => handleSkipAyah(-1));
+      on('nexttrack', () => handleSkipAyah(1));
+      on('stop', () => audioRef.current?.pause());
+    }
+    const offNative = onNativeAudioCommand((cmd) => {
+      if (cmd === 'toggle') {
+        if (audioRef.current) {
+          if (audioRef.current.paused) audioRef.current.play().catch(() => {});
+          else audioRef.current.pause();
+        }
+      } else if (cmd === 'next') handleSkipAyah(1);
+      else if (cmd === 'prev') handleSkipAyah(-1);
+    });
+    return offNative;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSurahNumber, currentPlayingAyah]);
 
   // Master audio starter with automatic candidate failover
   const playAudioWithCandidates = (candidates: string[]) => {
@@ -698,6 +776,8 @@ export const App: React.FC = () => {
 
               {currentSection === 'about' && <AboutSection lang={lang} />}
 
+              {currentSection === 'board' && <LeaderboardSection lang={lang} />}
+
             </>
           )}
                   </Suspense>
@@ -800,6 +880,8 @@ export const App: React.FC = () => {
         currentQuranFont={currentQuranFont}
         onSelectTheme={(themeId) => {
           setCurrentTheme(themeId);
+          const t = THEMES.find((x) => x.id === themeId);
+          if (t?.design) setCurrentDesignStyle(t.design);
         }}
         onSelectDesignStyle={(designId) => {
           setCurrentDesignStyle(designId);

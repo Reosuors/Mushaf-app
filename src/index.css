@@ -525,3 +525,158 @@ body.theme-light .text-\[var\(--gold\)\] { color: var(--gold); }
   border-top-color: color-mix(in srgb, var(--gold) 20%, transparent) !important;
 }
 [data-design-style="modern"] .font-amiri { letter-spacing: 0.01em; }
+
+/* ==========================================================================
+   GLASS LAYER (زجاجي) — same obsidian/gold palette, surfaces become frosted
+   glass: translucent fills, backdrop blur, top light-catch, soft gold edge.
+   ========================================================================== */
+
+/* Ambient depth behind the glass: a faint golden dawn + 8-point star lattice */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 42% at 50% -6%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 72%),
+    radial-gradient(45% 30% at 88% 108%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%);
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='.05'%3E%3Cpath d='M48 6l12 30 30 12-30 12-12 30-12-30L6 48l30-12z'/%3E%3Ccircle cx='48' cy='48' r='13'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* The shared frosted-glass recipe */
+.glass-surface,
+.bottom-nav,
+[data-design-style] header.sticky,
+.audio-player-bar {
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+/* Bottom navigation floats like a glass bar */
+.bottom-nav {
+  background: color-mix(in srgb, var(--bg2) 78%, transparent) !important;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 26%, transparent) !important;
+  box-shadow: 0 -1px 0 color-mix(in srgb, #ffffff 6%, transparent), 0 -14px 34px rgba(0, 0, 0, 0.45) !important;
+}
+.bottom-nav::before {
+  content: '';
+  position: absolute;
+  inset-inline: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold2) 55%, transparent), transparent);
+  pointer-events: none;
+}
+
+/* Sticky top bar as frosted glass */
+[data-design-style] header.sticky,
+header[class*='backdrop-blur'] {
+  background: color-mix(in srgb, var(--bg2) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+/* Cards catch light from above, like glass tiles */
+[data-design-style] .surah-card,
+[data-design-style] .verse-card {
+  position: relative;
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, var(--bg3) 72%, transparent) 0%,
+    color-mix(in srgb, var(--bg2) 82%, transparent) 58%,
+    color-mix(in srgb, var(--bg2) 88%, transparent) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--gold) 16%, var(--border2));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--gold) 5%, transparent),
+    0 12px 28px -16px rgba(0, 0, 0, 0.8);
+}
+[data-design-style] .surah-card::before,
+[data-design-style] .verse-card::before {
+  content: '';
+  position: absolute;
+  inset-inline: 10%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #ffffff 22%, transparent), transparent);
+  pointer-events: none;
+}
+
+/* Sheets & modals: deeper glass with a gold rim */
+[role='dialog'] > div[class*='rounded'],
+.modal-glass {
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+}
+
+/* Floating audio player: pill of dark glass */
+.audio-player-bar,
+#audio-player-bar {
+  background: color-mix(in srgb, var(--bg2) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* Gold buttons keep their colour but gain a glass sheen */
+button[class*='from-[var(--gold2)]'],
+.btn-gold-glass {
+  position: relative;
+  overflow: hidden;
+}
+button[class*='from-[var(--gold2)]']::after,
+.btn-gold-glass::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 46%;
+  background: linear-gradient(180deg, color-mix(in srgb, #ffffff 26%, transparent), transparent);
+  pointer-events: none;
+}
+
+/* Memorization mode: the ayah melts into frosted glass until tapped */
+.mem-hidden {
+  color: transparent !important;
+  text-shadow: 0 0 16px color-mix(in srgb, var(--text) 45%, transparent) !important;
+  filter: blur(1px);
+  user-select: none;
+  -webkit-user-select: none;
+  background: color-mix(in srgb, var(--bg3) 55%, transparent);
+  backdrop-filter: blur(4px);
+}
+.mem-hidden * {
+  color: transparent !important;
+  text-shadow: 0 0 16px color-mix(in srgb, var(--text) 45%, transparent) !important;
+}
+
+/* ============ New themes — structural overrides (not only colours) ============ */
+/* Ocean Dawn: wide rounded shells, cool glow */
+body.theme-ocean-fajr :is(.rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 22px !important; }
+body.theme-ocean-fajr .bottom-nav { border-radius: 24px 24px 0 0; }
+body.theme-ocean-fajr .surah-card, body.theme-ocean-fajr .verse-card { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 14px 34px -14px rgba(2,12,24,.9); }
+
+/* Royal Amethyst: tall radius + violet glow */
+body.theme-royal-amethyst :is(.rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 20px !important; }
+body.theme-royal-amethyst .surah-card, body.theme-royal-amethyst .verse-card { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px -12px rgba(10,2,20,.85); }
+
+/* Rose Dawn: crisp small radius, thin borders, soft paper feel */
+body.theme-rose-dawn :is(.rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 12px !important; }
+body.theme-rose-dawn .surah-card, body.theme-rose-dawn .verse-card { box-shadow: 0 8px 22px -14px rgba(166,61,87,.28); }
+body.theme-rose-dawn .bottom-nav { box-shadow: 0 -8px 24px -14px rgba(166,61,87,.3) !important; }
+
+/* Pearl Mist: maximal roundness, airy */
+body.theme-pearl-mist :is(.rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 26px !important; }
+body.theme-pearl-mist .surah-card, body.theme-pearl-mist .verse-card { box-shadow: 0 10px 26px -16px rgba(15,118,110,.25); }

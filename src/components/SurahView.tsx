@@ -47,6 +47,8 @@ import {
   Share2,
   Check,
   SlidersHorizontal,
+  EyeOff,
+  Eye,
 } from 'lucide-react';
 
 interface SurahViewProps {
@@ -108,6 +110,22 @@ export const SurahView: React.FC<SurahViewProps> = ({
   const [selectedFont, setSelectedFont] = useState<QuranFontId>(
     () => (localStorage.getItem('quran_font_family') as QuranFontId) || currentQuranFont || 'amiri_quran'
   );
+  const [memorizeMode, setMemorizeMode] = useState(false);
+  const [revealedAyahs, setRevealedAyahs] = useState<Set<number>>(new Set());
+  const toggleMemorize = () => {
+    hapticFeedback.toggle();
+    setMemorizeMode((m) => !m);
+    setRevealedAyahs(new Set());
+  };
+  const toggleReveal = (n: number) => {
+    setRevealedAyahs((prev) => {
+      const next = new Set(prev);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+  };
+
   const [viewMode, setViewMode] = useState<'verse' | 'continuous'>(() =>
     (localStorage.getItem('mushaf_reader_view') as 'verse' | 'continuous') || 'verse'
   );
@@ -384,6 +402,19 @@ export const SurahView: React.FC<SurahViewProps> = ({
           </div>
 
           <button
+            onClick={toggleMemorize}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[0.72rem] font-bold transition-all cursor-pointer active:scale-95 ${
+              memorizeMode
+                ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black border-transparent shadow-xs'
+                : 'bg-[var(--bg3)] border-[var(--border2)] text-[var(--text2)] hover:text-[var(--text)]'
+            }`}
+            title={isRtl ? 'وضع الحفظ: إخفاء الآيات والضغط عليها للإظهار' : 'Memorization mode: hide verses, tap to reveal'}
+          >
+            {memorizeMode ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span>{isRtl ? 'الحفظ' : 'Memorize'}</span>
+          </button>
+
+          <button
             onClick={() => {
               hapticFeedback.tap();
               setFocusMode((f) => {
@@ -636,12 +667,12 @@ export const SurahView: React.FC<SurahViewProps> = ({
                     ayahRefs.current[ayah.numberInSurah] = el;
                   }}
                   data-ayah={ayah.numberInSurah}
-                  onClick={() => onPlayAyah(surahNumber, ayah.numberInSurah)}
+                  onClick={() => (memorizeMode ? toggleReveal(ayah.numberInSurah) : onPlayAyah(surahNumber, ayah.numberInSurah))}
                   className={`cursor-pointer transition-all duration-200 rounded-lg px-1 inline ${
                     isCurrent
                       ? 'bg-[var(--gold)]/22 text-[var(--gold3)] shadow-[0_0_16px_rgba(212,175,55,0.2)]'
                       : 'hover:text-[var(--gold2)] text-[var(--text)]'
-                  }`}
+                  } ${memorizeMode && !revealedAyahs.has(ayah.numberInSurah) ? 'mem-hidden' : ''}`}
                   style={{ fontFamily: quranFontFamily }}
                 >
                   {displayText}
@@ -767,8 +798,10 @@ export const SurahView: React.FC<SurahViewProps> = ({
 
                 {/* Verbatim Tanzil Uthmani Quran Text */}
                 <p
-                  onClick={() => onPlayAyah(surahNumber, ayah.numberInSurah)}
-                  className="font-quran text-[var(--text)] dir-rtl text-right select-text cursor-pointer"
+                  onClick={() => (memorizeMode ? toggleReveal(ayah.numberInSurah) : onPlayAyah(surahNumber, ayah.numberInSurah))}
+                  className={`font-quran text-[var(--text)] dir-rtl text-right select-text cursor-pointer transition-all duration-200 rounded-lg ${
+                    memorizeMode && !revealedAyahs.has(ayah.numberInSurah) ? 'mem-hidden' : ''
+                  }`}
                   style={{ fontSize: `${fontSize}px`, lineHeight: 2.4, fontFamily: quranFontFamily }}
                 >
                   {displayText}

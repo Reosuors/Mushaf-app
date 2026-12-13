@@ -18,7 +18,7 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void setWidgetData(PluginCall call) {
         SharedPreferences.Editor editor = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        for (String k : new String[] { "mode", "ayah", "surah", "prayers", "city", "country", "timings" }) {
+        for (String k : new String[] { "mode", "ayah", "surah", "prayers", "city", "country", "timings", "accent" }) {
             String v = call.getString(k);
             if (v != null) editor.putString(k, v);
         }

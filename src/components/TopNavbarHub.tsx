@@ -29,6 +29,7 @@ export const TopNavbarHub: React.FC<TopNavbarHubProps> = ({
     { id: 'azkar', label: t.navAzkar || 'الأذكار' },
     { id: 'tasbih', label: t.navTasbih || 'التسبيح' },
     { id: 'asma', label: t.navAsma || 'الأسماء' },
+    { id: 'board', label: isRtl ? 'الختمات' : 'Khatmas' },
     { id: 'support', label: t.navSupport || 'ادعمنا' },
   ];
 

@@ -67,6 +67,10 @@ public class MushafWidgetProvider extends AppWidgetProvider {
         int size = sizeClass(mgr, id);
         int layout = size == 0 ? R.layout.widget_ayah_small : size == 1 ? R.layout.widget_ayah_day : R.layout.widget_ayah_large;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
+        int accent = WidgetTheme.accent(context);
+        v.setImageViewBitmap(R.id.widget_bg, WidgetTheme.glassBitmap(context, 480, 320));
+        v.setTextColor(R.id.widget_surah_label, WidgetTheme.lighter(accent, 0.3f));
+        if (size > 0) v.setTextColor(R.id.widget_title, WidgetTheme.lighter(accent, 0.15f));
         v.setTextViewText(R.id.widget_ayah_text, "\uFD3F" + text + "\uFD3E");
         v.setTextViewText(R.id.widget_surah_label, label);
 

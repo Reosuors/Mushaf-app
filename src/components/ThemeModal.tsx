@@ -3,6 +3,7 @@ import { THEMES } from '../data/themes';
 import { DESIGN_STYLES, QURAN_FONTS } from '../data/designStyles';
 import { DesignStyleId, QuranFontId } from '../types';
 import { getUIStrings } from '../utils/uiTranslations';
+import { WIDGET_ACCENTS, loadWidgetAccent, saveWidgetAccent } from '../utils/widget';
 import { hapticFeedback, HapticIntensity, isHapticSupported } from '../utils/haptics';
 import {
   Check,
@@ -53,6 +54,8 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => hapticFeedback.isEnabled());
   const [hapticIntensity, setHapticIntensity] = useState<HapticIntensity>(() => hapticFeedback.getIntensity());
   const hasVibrateSupport = isHapticSupported();
+  const isNativeApp = !!(window as any).Capacitor?.isNativePlatform?.();
+  const [widgetAccent, setWidgetAccent] = useState<string>(loadWidgetAccent);
 
   const ui = getUIStrings(lang);
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
@@ -318,6 +321,12 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
 
         {/* TAB 3: COLOR THEMES */}
         {activeTab === 'themes' && (
+          <>
+          <div className="mb-2.5 p-2.5 bg-[var(--bg3)]/70 backdrop-blur-lg rounded-xl border border-[var(--border2)] text-[0.68rem] text-[var(--text2)] animate-fade-in">
+            {isRtl
+              ? '✨ كل ثيم بيغير الألوان وشكل التطبيق كامل مع بعض: مكان الأقسام وطريقة عرضها.'
+              : '✨ Each theme changes the colours AND the whole layout: section placement and presentation.'}
+          </div>
           <div className="grid grid-cols-2 gap-3 pb-2 animate-fade-in">
             {THEMES.map((theme) => {
               const isActive = theme.id === currentThemeId;
@@ -387,6 +396,37 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                 </button>
               );
             })}
+          </div>
+          </>
+        )}
+
+        {activeTab === 'themes' && isNativeApp && (
+          <div className="mt-1 p-3.5 rounded-2xl border border-[var(--border2)] bg-[var(--bg3)]/70 backdrop-blur-lg animate-fade-in">
+            <div className="flex items-center gap-2 mb-2.5">
+              <Palette className="w-4 h-4 text-[var(--gold)]" />
+              <div>
+                <span className="text-xs font-bold text-[var(--gold2)] block">{isRtl ? 'لون الويدجت' : 'Widget colour'}</span>
+                <span className="text-[0.66rem] text-[var(--text3)]">{isRtl ? 'لون ويدجت الشاشة الرئيسية على جهازك' : 'Colour of your home-screen widgets'}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {WIDGET_ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() => {
+                    setWidgetAccent(a.color);
+                    void saveWidgetAccent(a.color);
+                    hapticFeedback.selection();
+                  }}
+                  title={a.nameAr}
+                  aria-label={a.nameAr}
+                  className={`w-9 h-9 rounded-full border-2 transition-all cursor-pointer active:scale-90 ${
+                    widgetAccent === a.color ? 'border-[var(--text)] scale-110 shadow-lg' : 'border-transparent opacity-80 hover:opacity-100'
+                  }`}
+                  style={{ background: a.color, boxShadow: widgetAccent === a.color ? `0 0 12px ${a.color}66` : undefined }}
+                />
+              ))}
+            </div>
           </div>
         )}
 
