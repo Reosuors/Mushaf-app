@@ -117,8 +117,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         Bundle o = mgr.getAppWidgetOptions(id);
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
         int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
-        if (h < 100 || w < 180) return 0;
-        if (h < 200) return 1;
+        if (h < 150 || w < 180) return 0;
+        if (h < 240) return 1;
         return 2;
     }
 
