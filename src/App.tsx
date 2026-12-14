@@ -46,7 +46,7 @@ import { DesignHome, DesignReader } from './components/Designs';
 import { DESIGN_IDS, QURAN_FONTS } from './data/designStyles';
 import { stopRuqyah } from './utils/ruqyahPlayer';
 import { listenForWidgetLaunch } from './utils/widget';
-import { setBackgroundAudioActive, onNativeAudioCommand } from './utils/backgroundAudio';
+import { setBackgroundAudioActive, onNativeAudioCommand, hasNativeAudioService } from './utils/backgroundAudio';
 import { syncReminderNotifications, checkWebReminders } from './utils/dailyReminders';
 const RuqyahSection = React.lazy(() => import('./components/RuqyahSection').then((m) => ({ default: m.RuqyahSection })));
 
@@ -238,11 +238,13 @@ export const App: React.FC = () => {
       return;
     }
 
-    // If regular verse-by-verse playback in surah view
-    if (selectedSurahNumber && currentPlayingAyah) {
-      const curSurahInfo = SURAHS.find((s) => s.n === selectedSurahNumber);
-      if (curSurahInfo && currentPlayingAyah < curSurahInfo.a) {
-        playAyahAudio(selectedSurahNumber, currentPlayingAyah + 1);
+    // Keep the playback queue tied to the recitation, not the currently open screen.
+    const sn = curSurahAudioPlaying.current;
+    const an = curAyahAudioPlaying.current;
+    if (sn && an) {
+      const curSurahInfo = SURAHS.find((s) => s.n === sn);
+      if (curSurahInfo && an < curSurahInfo.a) {
+        playAyahAudio(sn, an + 1);
       } else {
         setIsPlaying(false);
         setCurrentPlayingAyah(null);
@@ -332,7 +334,7 @@ export const App: React.FC = () => {
     const title = surah ? `سورة ${surah.ar}${ayahNum ? ` · الآية ${ayahNum}` : ''}` : 'مصحف';
     const artist = selectedReciter?.name || '';
     const ms = (navigator as any).mediaSession;
-    if (ms && typeof (window as any).MediaMetadata !== 'undefined') {
+    if (!hasNativeAudioService && ms && typeof (window as any).MediaMetadata !== 'undefined') {
       try {
         ms.metadata = new (window as any).MediaMetadata({ title, artist, album: 'مصحف' });
         ms.playbackState = isPlaying ? 'playing' : 'paused';
@@ -340,13 +342,15 @@ export const App: React.FC = () => {
         /* older WebViews */
       }
     }
-    setBackgroundAudioActive(isPlaying, title, artist);
+    const audio = audioRef.current;
+    const state = isPlaying ? 'playing' : audio && audio.src && !audio.ended ? 'paused' : 'stopped';
+    setBackgroundAudioActive(state, title, artist, !!(surahNum && ayahNum));
   }, [isPlaying, currentPlayingAyah, selectedReciter]);
 
   // Lock-screen / notification controls (Media Session + native notification button).
   useEffect(() => {
     const ms = (navigator as any).mediaSession;
-    if (ms) {
+    if (!hasNativeAudioService && ms) {
       const on = (action: string, fn: (() => void) | null) => {
         try {
           ms.setActionHandler(action, fn);
@@ -361,13 +365,13 @@ export const App: React.FC = () => {
       on('stop', () => audioRef.current?.pause());
     }
     const offNative = onNativeAudioCommand((cmd) => {
-      if (cmd === 'toggle') {
-        if (audioRef.current) {
-          if (audioRef.current.paused) audioRef.current.play().catch(() => {});
-          else audioRef.current.pause();
-        }
-      } else if (cmd === 'next') handleSkipAyah(1);
-      else if (cmd === 'prev') handleSkipAyah(-1);
+      if (cmd === 'play') audioRef.current?.play().catch(() => {});
+      else if (cmd === 'pause') audioRef.current?.pause();
+      else if (cmd === 'stop') {
+        audioRef.current?.pause();
+        setBackgroundAudioActive('stopped', '', '', false);
+      }
+      else if (cmd === 'next') handleSkipAyah(1); else if (cmd === 'prev') handleSkipAyah(-1);
     });
     return offNative;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -445,11 +449,12 @@ export const App: React.FC = () => {
   };
 
   const handleSkipAyah = (direction: number) => {
-    if (selectedSurahNumber && currentPlayingAyah) {
-      const curSurahInfo = SURAHS.find((s) => s.n === selectedSurahNumber);
-      const maxA = curSurahInfo ? curSurahInfo.a : 7;
-      const target = Math.max(1, Math.min(maxA, currentPlayingAyah + direction));
-      playAyahAudio(selectedSurahNumber, target);
+    const sn = curSurahAudioPlaying.current;
+    const an = curAyahAudioPlaying.current;
+    const info = SURAHS.find((s) => s.n === sn);
+    if (info && sn && an) {
+      const target = Math.max(1, Math.min(info.a, an + direction));
+      if (target !== an) playAyahAudio(sn, target);
     }
   };
 

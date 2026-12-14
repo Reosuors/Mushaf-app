@@ -44,16 +44,21 @@ if "WidgetBridgePlugin" not in text:
 
 manifest = root / "android/app/src/main/AndroidManifest.xml"
 text = manifest.read_text()
-permissions = """    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />
-    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />
-    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />
-    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />
-    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />
-    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\" />
-"""
-if "android.permission.ACCESS_FINE_LOCATION" not in text:
-    start = text.find(">", text.find("<manifest ")) + 1
-    text = text[:start] + "\n" + permissions + text[start:]
+# Insert every permission independently: any earlier build step may already have added
+# some of them, and a block-level guard would silently drop the rest (that is how the
+# FOREGROUND_SERVICE* permissions went missing from the release manifest).
+PERMISSIONS = [
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+]
+start = text.find(">", text.find("<manifest ")) + 1
+for perm in PERMISSIONS:
+    if perm not in text:
+        text = text[:start] + f'\n    <uses-permission android:name=\"{perm}\" />' + text[start:]
 # Google Play Billing (donations in the Play install): declared explicitly as well as by the library.
 if "com.android.vending.BILLING" not in text:
     start = text.find(">", text.find("<manifest ")) + 1

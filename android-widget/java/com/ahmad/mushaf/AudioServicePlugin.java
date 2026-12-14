@@ -9,7 +9,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** JS bridge for the background-playback foreground service (keeps Quran audio alive on the lock screen). */
 @CapacitorPlugin(name = "AudioService")
 public class AudioServicePlugin extends Plugin {
-    private static AudioServicePlugin active;
+    private static volatile AudioServicePlugin active;
 
     @Override
     public void load() {
@@ -26,7 +26,9 @@ public class AudioServicePlugin extends Plugin {
     public void start(PluginCall call) {
         String title = call.getString("title", "Mushaf");
         String artist = call.getString("artist", "");
-        PlaybackService.startPlayback(getContext(), title, artist);
+        PlaybackService.updatePlayback(getContext(), title, artist,
+                Boolean.TRUE.equals(call.getBoolean("playing", false)),
+                Boolean.TRUE.equals(call.getBoolean("canSkip", false)));
         call.resolve();
     }
 
