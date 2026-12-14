@@ -27,9 +27,11 @@ test('Android preparation registers the media service and both permissions even 
       assert.equal(r.status, 0, r.stderr || String(r.error || ''));
     }
     const text = readFileSync(manifest, 'utf8');
-    for (const name of ['ACCESS_FINE_LOCATION', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK']) {
+    for (const name of ['ACCESS_FINE_LOCATION', 'RECORD_AUDIO', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK']) {
       assert.equal(text.split(`android:name="android.permission.${name}"`).length - 1, 1, name);
     }
+    assert.equal(text.split('android:name="android.speech.RecognitionService"').length - 1, 1);
+    assert.match(readFileSync(join(java, 'MainActivity.java'), 'utf8'), /registerPlugin\(RecitePlugin\.class\)/);
     assert.match(text, /android:name="\.PlaybackService"[^>]+android:foregroundServiceType="mediaPlayback"/);
     assert.match(readFileSync(join(java, 'MainActivity.java'), 'utf8'), /registerPlugin\(AudioServicePlugin\.class\)/);
   } finally {

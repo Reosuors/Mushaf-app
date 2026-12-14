@@ -34,16 +34,3 @@ export async function requestNotificationPermission(): Promise<boolean> {
     return false;
   }
 }
-
-/** Requests Android RECORD_AUDIO permission through the WebView media API. */
-export async function requestMicrophonePermission(): Promise<boolean> {
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) return false;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    stream.getTracks().forEach((track) => track.stop());
-    return true;
-  } catch (error) {
-    console.warn('Microphone permission request failed:', error);
-    return false;
-  }
-}

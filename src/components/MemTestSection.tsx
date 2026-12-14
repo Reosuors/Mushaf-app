@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getSurahAyahs, stripBasmala } from '../utils/quranText';
 import { loadSavedReciter } from '../utils/quranAudio';
-import { requestMicrophonePermission } from '../utils/permissions';
+import { ReciteFailure, startRecite } from '../utils/recite';
 import { SURAHS } from '../data/surahs';
 import { TRANSLATIONS } from '../data/translations';
 import {
@@ -54,7 +54,8 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
   const [startAyah, setStartAyah] = useState<number>(1);
   const [testMode, setTestMode] = useState<'continuous' | 'nextAyah'>('continuous');
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
-  const [autoListen, setAutoListen] = useState<boolean>(true);
+  const [autoListen, setAutoListen] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
   const [isTesting, setIsTesting] = useState<boolean>(false);
 
   // Loaded Surah Ayahs Cache
@@ -77,7 +78,8 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<AbortController | null>(null);
+  const autoListenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoAdvanceTimerRef = useRef<any>(null);
 
   const curSurahInfo = SURAHS.find((s) => s.n === selectedSurah) || SURAHS[0];
@@ -100,92 +102,79 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
     return [];
   };
 
-  // Web Speech Recognition
+  function cancelVoice() {
+    if (autoListenTimerRef.current !== null) {
+      clearTimeout(autoListenTimerRef.current);
+      autoListenTimerRef.current = null;
+    }
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+  }
+
   useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'ar-SA';
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setUserSubmission(transcript);
-        setIsListening(false);
-        // Automatically evaluate with forgiving Quranic normalization and auto-correction
-        evaluateSubmission(transcript);
-      };
-
-      recognition.onerror = () => {
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = recognition;
+    if (!isTesting) return;
+    setVoiceError('');
+    setIsListening(false);
+    if (autoListen) {
+      autoListenTimerRef.current = setTimeout(() => {
+        autoListenTimerRef.current = null;
+        void startListening(false);
+      }, 600);
     }
-
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {}
-      }
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-      }
-      if (autoAdvanceTimerRef.current) {
-        clearTimeout(autoAdvanceTimerRef.current);
-      }
-    };
-  }, [currentAyahIndex, surahAyahs, testMode]);
-
-  const startListening = async () => {
-    if (!recognitionRef.current) {
-      alert(
-        isRtl
-          ? 'المتصفح لا يدعم التسجيل الصوتي المباشر، يرجى كتابة الآية في الصندوق.'
-          : 'Speech recognition is not supported in this browser. Please type the verse.'
-      );
-      return;
-    }
-
-    const hasPermission = await requestMicrophonePermission();
-    if (!hasPermission) {
-      alert(
-        isRtl
-          ? 'نحتاج إلى إذن الميكروفون لتسجيل تلاوتك. فعّل الإذن من إعدادات التطبيق ثم حاول مرة أخرى.'
-          : 'Microphone permission is required to record your recitation. Enable it in app settings and try again.'
-      );
-      return;
-    }
-
-    try {
-      setUserSubmission('');
-      setEvaluationResult(null);
-      setIsListening(true);
-      recognitionRef.current.start();
-    } catch (e) {
-      console.warn('Speech start error:', e);
-    }
-  };
-
-  const stopListening = () => {
-    if (recognitionRef.current && isListening) {
-      recognitionRef.current.stop();
+    const hide = () => {
+      if (!document.hidden) return;
+      cancelVoice();
       setIsListening(false);
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      cancelVoice();
+      audioPlayerRef.current?.pause();
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+    };
+  }, [isTesting, currentAyahIndex, surahAyahs]);
+
+  async function startListening(requestPermission: boolean) {
+    if (recognitionRef.current || document.hidden) return;
+    cancelVoice();
+    const controller = new AbortController();
+    recognitionRef.current = controller;
+    setVoiceError('');
+    setIsListening(true);
+    try {
+      const transcript = await startRecite(controller.signal, requestPermission);
+      if (controller.signal.aborted) return;
+      setUserSubmission(transcript);
+      evaluateSubmission(transcript);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const code = error instanceof ReciteFailure ? error.code : 'error';
+      if (code === 'cancelled') return;
+      // Do not keep retrying denied/unavailable voice input on subsequent verses.
+      if (code !== 'no-match') setAutoListen(false);
+      setVoiceError(code === 'permission-needed'
+        ? (isRtl ? 'اضغط زر الميكروفون لمنح الإذن، أو اكتب الآية.' : 'Tap the microphone to grant access, or type the verse.')
+        : code === 'denied'
+          ? (isRtl ? 'الميكروفون غير مُتاح بسبب الإذن. تحقّق من الإذن في الإعدادات، أو اكتب الآية.' : 'Microphone access was denied. Check permission in Settings, or type the verse.')
+          : code === 'no-match'
+            ? (isRtl ? 'لم تُلتقط التلاوة. حاول مرة أخرى أو اكتب الآية.' : 'No recitation was heard. Try again or type the verse.')
+            : (isRtl ? 'التعرّف على الصوت غير متاح الآن. يمكنك كتابة الآية.' : 'Speech recognition is unavailable right now. You can type the verse.'));
+    } finally {
+      if (recognitionRef.current === controller) {
+        recognitionRef.current = null;
+        setIsListening(false);
+      }
     }
-  };
+  }
 
   const toggleListening = () => {
-    if (isListening) {
-      stopListening();
+    if (recognitionRef.current) {
+      cancelVoice();
+      setAutoListen(false);
+      setIsListening(false);
     } else {
-      startListening();
+      void startListening(true);
     }
   };
 
@@ -227,11 +216,6 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
     setCorrectCount(0);
     setIsTesting(true);
 
-    if (autoListen) {
-      setTimeout(() => {
-        startListening();
-      }, 500);
-    }
   };
 
   // Evaluate the user's recitation with intelligent normalization & auto-correction
@@ -284,11 +268,6 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
       setShowHint(false);
       setUserSubmission('');
 
-      if (autoListen) {
-        setTimeout(() => {
-          startListening();
-        }, 600);
-      }
     } else {
       // Completed full surah!
       alert(
@@ -342,6 +321,10 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
               {isRtl
                 ? 'اقرأ الآية بصوتك، وسيتعرف النظام على تلاوتك بدون الحاجة للحركات، ويصحح لك أي خطأ أو كلمة منسية تلقائياً!'
                 : 'Recite freely. The engine compares your speech ignoring diacritics and automatically highlights and corrects any recitation errors!'}
+            </p>
+            <p className="mt-2 text-xs text-[var(--text2)]">
+              {isRtl ? 'قد تعالج خدمة التعرّف على الصوت تلاوتك عبر الإنترنت. يمكنك كتابة الآية بدلًا من استخدام الميكروفون.'
+                : 'Your device or browser speech service may process your audio online. You can type instead of using the microphone.'}
             </p>
           </div>
 
@@ -460,7 +443,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
                   {isRtl ? '🎙️ استماع صوتي مستمر' : 'Continuous Voice Listening'}
                 </span>
                 <span className="text-[0.65rem] text-[var(--text2)]">
-                  {isRtl ? 'تشغيل الميكروفون تلقائياً لكل آية جديدة' : 'Auto-opens mic for each new verse'}
+                  {isRtl ? 'تشغيل الميكروفون تلقائياً لكل آية بعد منح الإذن' : 'Uses your microphone on each verse after permission is granted'}
                 </span>
               </div>
               <button
@@ -657,6 +640,8 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
                 {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
             </div>
+
+            {voiceError && <p role="status" className="text-xs text-[var(--text2)]">{voiceError}</p>}
 
             {/* Actions Bar */}
             <div className="flex items-center gap-2">

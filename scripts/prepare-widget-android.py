@@ -40,7 +40,12 @@ if "WidgetBridgePlugin" not in text:
         "    }",
         1,
     )
-    main.write_text(text)
+if "registerPlugin(RecitePlugin.class);" not in text:
+    marker = "        super.onCreate(savedInstanceState);"
+    if marker not in text:
+        raise RuntimeError("Couldn't register the recitation plugin in MainActivity")
+    text = text.replace(marker, "        registerPlugin(RecitePlugin.class);\n" + marker, 1)
+main.write_text(text)
 
 manifest = root / "android/app/src/main/AndroidManifest.xml"
 text = manifest.read_text()
@@ -93,6 +98,13 @@ service = """        <service
 """
 if "android:name=\".PlaybackService\"" not in text:
     text = text.replace("</application>", service + "    </application>", 1)
+# Android 11+ package visibility for SpeechRecognizer.isRecognitionAvailable.
+if 'android.speech.RecognitionService' not in text:
+    query = '        <intent><action android:name="android.speech.RecognitionService" /></intent>\n'
+    if '</queries>' in text:
+        text = text.replace('</queries>', query + '    </queries>', 1)
+    else:
+        text = text[:start] + '\n    <queries>\n' + query + '    </queries>\n' + text[start:]
 manifest.write_text(text)
 
 # Google Play Billing Library (Play requires version 8 or later; 9.x is current).

@@ -60,7 +60,10 @@ export function UpdateNotice({ lang }: { lang: string }) {
   return (
     <aside dir={ar ? 'rtl' : 'ltr'} aria-live="polite" className="mx-auto flex w-full max-w-5xl shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] bg-[var(--bg2)] px-4 py-2 text-sm">
       <Download className="size-4 shrink-0 text-[var(--gold)]" aria-hidden="true" />
-      <span className="grow font-semibold">{ar ? 'تحديث مصحف متاح' : 'Mushaf update available'} <bdi className="font-normal">v{version}</bdi></span>
+      <div className="grow">
+        <p className="font-semibold">{ar ? 'تحديث مصحف متاح' : 'Mushaf update available'} <bdi className="font-normal">v{version}</bdi></p>
+        <p className="text-xs text-[var(--text2)]">{ar ? 'حمّل الإصدار الجديد للحصول على آخر الإصلاحات والتحسينات.' : 'Download the latest version for fixes and improvements.'}</p>
+      </div>
       <div className="flex items-center gap-3">
         <a href={DOWNLOAD_URL} target={desktop ? '_blank' : undefined} rel="noopener noreferrer" className="rounded-md bg-[var(--gold)] px-3 py-1.5 font-bold text-black">
           {ar ? 'تحميل التحديث' : 'Download update'}
