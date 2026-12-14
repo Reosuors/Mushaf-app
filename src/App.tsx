@@ -11,6 +11,7 @@ import {
 
 // Components
 import { TopBar } from './components/TopBar';
+import { UpdateNotice } from './components/UpdateNotice';
 import { BottomNav } from './components/BottomNav';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { ThemeModal } from './components/ThemeModal';
@@ -611,6 +612,8 @@ export const App: React.FC = () => {
         }}
       />
       )}
+
+      <UpdateNotice lang={lang} />
 
       {/* Live Adhan Screen Banner */}
 

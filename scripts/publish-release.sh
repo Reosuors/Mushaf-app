@@ -36,7 +36,8 @@ done
 
 ok=0
 for attempt in 1 2 3 4 5; do
-  if gh release upload "$TAG" "$STAGE/$NAME" --clobber; then ok=1; break; fi
+  # Only freshly built assets get a version label. A carry-forward does not.
+  if gh release upload "$TAG" "$STAGE/$NAME#Mushaf $VERSION" --clobber; then ok=1; break; fi
   sleep $((attempt * 10))
 done
 [ "$ok" = 1 ] || { echo "upload of $NAME to $TAG failed"; exit 1; }
