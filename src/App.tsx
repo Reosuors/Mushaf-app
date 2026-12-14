@@ -47,7 +47,7 @@ import { DesignHome, DesignReader } from './components/Designs';
 import { DESIGN_IDS, QURAN_FONTS } from './data/designStyles';
 import { stopRuqyah } from './utils/ruqyahPlayer';
 import { listenForWidgetLaunch } from './utils/widget';
-import { setBackgroundAudioActive, onNativeAudioCommand, hasNativeAudioService } from './utils/backgroundAudio';
+import { setBackgroundAudioActiveFor, onNativeAudioCommandFor, hasNativeAudioService, ownsBackgroundAudio } from './utils/backgroundAudio';
 import { syncReminderNotifications, checkWebReminders } from './utils/dailyReminders';
 const RuqyahSection = React.lazy(() => import('./components/RuqyahSection').then((m) => ({ default: m.RuqyahSection })));
 
@@ -187,10 +187,18 @@ export const App: React.FC = () => {
   }, []);
 
   // Ruqyah playlist and the main player never talk over each other
+  const quranInterruptedByRuqyah = useRef(false);
   useEffect(() => {
     const onRuqyah = () => {
-      if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
+      quranInterruptedByRuqyah.current = true;
+      audioRef.current?.pause();
+      if (!hasNativeAudioService && ownsBackgroundAudio('quran') && navigator.mediaSession) {
+        navigator.mediaSession.playbackState = 'none';
+        navigator.mediaSession.metadata = null;
+      }
+      setBackgroundAudioActiveFor('quran', 'stopped', '', '', false);
       setIsPlaying(false);
+      setIsAudioLoading(false);
     };
     window.addEventListener('ruqyah_play', onRuqyah);
     return () => window.removeEventListener('ruqyah_play', onRuqyah);
@@ -209,7 +217,7 @@ export const App: React.FC = () => {
 
   // Set up persistent audio callbacks
   const tryNextAudioCandidate = () => {
-    if (!audioRef.current) return;
+    if (!audioRef.current || quranInterruptedByRuqyah.current) return;
     const queue = candidatesQueueRef.current;
     const nextIdx = candidateIndexRef.current + 1;
     if (nextIdx < queue.length) {
@@ -223,8 +231,8 @@ export const App: React.FC = () => {
           setIsPlaying(true);
           setIsAudioLoading(false);
         })
-        .catch(() => {
-          tryNextAudioCandidate();
+        .catch((err) => {
+          if (err?.name !== 'AbortError') tryNextAudioCandidate();
         });
     } else {
       setIsAudioLoading(false);
@@ -233,6 +241,7 @@ export const App: React.FC = () => {
   };
 
   const handleAudioEnded = () => {
+    if (quranInterruptedByRuqyah.current) return;
     // If in repetition session
     if (repeatSession && !repeatSession.stopped) {
       handleRepeatNextStep();
@@ -334,53 +343,59 @@ export const App: React.FC = () => {
     const ayahNum = curAyahAudioPlaying.current;
     const title = surah ? `سورة ${surah.ar}${ayahNum ? ` · الآية ${ayahNum}` : ''}` : 'مصحف';
     const artist = selectedReciter?.name || '';
-    const ms = (navigator as any).mediaSession;
-    if (!hasNativeAudioService && ms && typeof (window as any).MediaMetadata !== 'undefined') {
+    const audio = audioRef.current;
+    const state = isPlaying && audio && !audio.paused && !audio.ended
+      ? 'playing' : audio?.src && !audio.ended ? 'paused' : 'stopped';
+    const wasOwner = ownsBackgroundAudio('quran');
+    setBackgroundAudioActiveFor('quran', state, title, artist, !!(surahNum && ayahNum));
+    const ms = navigator.mediaSession;
+    if (!hasNativeAudioService && ms && typeof MediaMetadata !== 'undefined'
+        && (wasOwner || ownsBackgroundAudio('quran'))) {
       try {
-        ms.metadata = new (window as any).MediaMetadata({ title, artist, album: 'مصحف' });
-        ms.playbackState = isPlaying ? 'playing' : 'paused';
+        ms.metadata = state === 'stopped' ? null : new MediaMetadata({ title, artist, album: 'مصحف' });
+        ms.playbackState = state === 'stopped' ? 'none' : state;
       } catch {
         /* older WebViews */
       }
     }
-    const audio = audioRef.current;
-    const state = isPlaying ? 'playing' : audio && audio.src && !audio.ended ? 'paused' : 'stopped';
-    setBackgroundAudioActive(state, title, artist, !!(surahNum && ayahNum));
   }, [isPlaying, currentPlayingAyah, selectedReciter]);
 
-  // Lock-screen / notification controls (Media Session + native notification button).
+  // Lock-screen / notification controls are routed to the active player.
   useEffect(() => {
-    const ms = (navigator as any).mediaSession;
-    if (!hasNativeAudioService && ms) {
-      const on = (action: string, fn: (() => void) | null) => {
+    const resume = () => audioRef.current?.play().catch(() => {});
+    const pause = () => audioRef.current?.pause();
+    const ms = navigator.mediaSession;
+    if (!hasNativeAudioService && ms && ownsBackgroundAudio('quran')) {
+      const on = (action: MediaSessionAction, fn: () => void) => {
         try {
-          ms.setActionHandler(action, fn);
+          ms.setActionHandler(action, () => { if (ownsBackgroundAudio('quran')) fn(); });
         } catch {
           /* unsupported action */
         }
       };
-      on('play', () => audioRef.current?.play().catch(() => {}));
-      on('pause', () => audioRef.current?.pause());
+      on('play', resume);
+      on('pause', pause);
       on('previoustrack', () => handleSkipAyah(-1));
       on('nexttrack', () => handleSkipAyah(1));
-      on('stop', () => audioRef.current?.pause());
+      on('stop', pause);
     }
-    const offNative = onNativeAudioCommand((cmd) => {
-      if (cmd === 'play') audioRef.current?.play().catch(() => {});
-      else if (cmd === 'pause') audioRef.current?.pause();
+    return onNativeAudioCommandFor('quran', (cmd) => {
+      if (cmd === 'play') resume();
+      else if (cmd === 'pause') pause();
       else if (cmd === 'stop') {
-        audioRef.current?.pause();
-        setBackgroundAudioActive('stopped', '', '', false);
+        pause();
+        setBackgroundAudioActiveFor('quran', 'stopped', '', '', false);
       }
       else if (cmd === 'next') handleSkipAyah(1); else if (cmd === 'prev') handleSkipAyah(-1);
     });
-    return offNative;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSurahNumber, currentPlayingAyah]);
+  }, [isPlaying, selectedSurahNumber, currentPlayingAyah]);
 
   // Master audio starter with automatic candidate failover
   const playAudioWithCandidates = (candidates: string[]) => {
     if (!audioRef.current || candidates.length === 0) return;
+    stopRuqyah();
+    quranInterruptedByRuqyah.current = false;
     candidatesQueueRef.current = candidates;
     candidateIndexRef.current = 0;
     setIsAudioLoading(true);
@@ -394,15 +409,14 @@ export const App: React.FC = () => {
         setIsPlaying(true);
         setIsAudioLoading(false);
       })
-      .catch(() => {
-        tryNextAudioCandidate();
+      .catch((err) => {
+        if (err?.name !== 'AbortError') tryNextAudioCandidate();
       });
   };
 
   // Play full surah audio via reciter candidates with failover
   const playSurahAudio = (surahNumber: number) => {
     if (!audioRef.current) return;
-    stopRuqyah();
 
     if (curSurahAudioPlaying.current === surahNumber && !audioRef.current.paused) {
       audioRef.current.pause();
@@ -422,7 +436,6 @@ export const App: React.FC = () => {
   // Play single ayah audio using high-availability candidate CDNs
   const playAyahAudio = async (surahNumber: number, ayahNumber: number) => {
     if (!audioRef.current) return;
-    stopRuqyah();
     curSurahAudioPlaying.current = surahNumber;
     curAyahAudioPlaying.current = ayahNumber;
     setCurrentPlayingAyah(ayahNumber);
@@ -438,8 +451,10 @@ export const App: React.FC = () => {
     if (isPlaying) {
       audioRef.current.pause();
     } else {
-      audioRef.current.play().catch(() => {
-        tryNextAudioCandidate();
+      stopRuqyah();
+      quranInterruptedByRuqyah.current = false;
+      audioRef.current.play().catch((err) => {
+        if (err?.name !== 'AbortError') tryNextAudioCandidate();
       });
     }
   };
@@ -550,6 +565,8 @@ export const App: React.FC = () => {
   const handleToggleRepeatPause = () => {
     if (!audioRef.current) return;
     if (repeatPaused) {
+      stopRuqyah();
+      quranInterruptedByRuqyah.current = false;
       audioRef.current.play().catch(() => {});
       setRepeatPaused(false);
     } else {

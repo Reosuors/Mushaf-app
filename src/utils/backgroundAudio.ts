@@ -17,9 +17,23 @@ interface AudioServicePlugin {
 export const hasNativeAudioService = Capacitor.getPlatform() === 'android';
 const plugin = hasNativeAudioService ? registerPlugin<AudioServicePlugin>('AudioService') : null;
 
-export function setBackgroundAudioActive(
+/** The app has two players (Quran recitation and the Ruqyah playlist) sharing one foreground
+ * service / media notification. `owner` says which of them the notification currently belongs
+ * to; only the owner may update or stop it, and only the owner receives its commands. */
+export type BackgroundAudioOwner = 'quran' | 'ruqyah';
+let owner: BackgroundAudioOwner | null = null;
+
+export function ownsBackgroundAudio(who: BackgroundAudioOwner) {
+  return owner === who;
+}
+
+export function setBackgroundAudioActiveFor(
+  who: BackgroundAudioOwner,
   state: 'playing' | 'paused' | 'stopped', title: string, artist: string, canSkip: boolean
 ) {
+  if (state === 'playing') owner = who;
+  else if (owner !== who) return; // a paused/stopped report from the other player must not disturb this session
+  else if (state === 'stopped') owner = null;
   if (!plugin) return;
   try {
     if (state !== 'stopped') plugin.start({ title, artist, playing: state === 'playing', canSkip }).catch(() => {});
@@ -29,20 +43,27 @@ export function setBackgroundAudioActive(
   }
 }
 
-/** Subscribe to commands from the Android media session. Returns an unsubscribe. */
-export function onNativeAudioCommand(cb: (cmd: string) => void): () => void {
-  if (!plugin) return () => {};
-  let sub: { remove(): void } | null = null;
-  let cancelled = false;
+const commandHandlers: Partial<Record<BackgroundAudioOwner, (cmd: string) => void>> = {};
+let nativeListenerStarted = false;
+
+function ensureNativeListener() {
+  if (!plugin || nativeListenerStarted) return;
+  nativeListenerStarted = true;
   plugin
-    .addListener('audioCommand', (e) => cb(e.command))
-    .then((s) => {
-      if (cancelled) s.remove();
-      else sub = s;
+    .addListener('audioCommand', (e) => {
+      const cb = owner ? commandHandlers[owner] : undefined;
+      if (cb) cb(e.command);
     })
-    .catch(() => {});
+    .catch(() => { nativeListenerStarted = false; });
+}
+
+/** Subscribe a player to commands from the Android media notification. Commands go to
+ * whichever player currently owns the session. Returns an unsubscribe. */
+export function onNativeAudioCommandFor(who: BackgroundAudioOwner, cb: (cmd: string) => void): () => void {
+  if (!plugin) return () => {};
+  ensureNativeListener();
+  commandHandlers[who] = cb;
   return () => {
-    cancelled = true;
-    sub?.remove();
+    if (commandHandlers[who] === cb) delete commandHandlers[who];
   };
 }
