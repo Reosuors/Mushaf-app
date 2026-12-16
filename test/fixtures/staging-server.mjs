@@ -1,14 +1,20 @@
 import http from 'node:http';
 import { Readable } from 'node:stream';
+import { readFileSync } from 'node:fs';
 import worker from '../../leaderboard/worker.mjs';
 import { fixture, PREFIX, PIN, APP_ORIGIN } from './mushaf-worker.mjs';
 const origin='http://127.0.0.1:8796';
 const app='http://127.0.0.1:4176';
 const {env}=await fixture({legacy:true,webOrigins:app});
 const mockFetch=globalThis.fetch;let next=100;
-globalThis.fetch=async(url,opt)=>String(url).startsWith('https://api.telegram.org/botMOCK/') ? Response.json({ok:true,result:{message_id:next++}}):mockFetch(url,opt);
+const jpeg=readFileSync(new URL('./support-attachment.jpg',import.meta.url));
+globalThis.fetch=async(url,opt)=>{
+ url=String(url);if(url.includes('/file/botMOCK/photos/fixture.jpg'))return new Response(jpeg,{headers:{'Content-Type':'application/octet-stream'}});
+ if(url.startsWith('https://api.telegram.org/botMOCK/'))return Response.json({ok:true,result:{message_id:next++,photo:[{file_id:'test_fixture'}],file_path:'photos/fixture.jpg'}});
+ return mockFetch(url,opt);
+};
 const req=(p,body,headers={})=>worker.fetch(new Request(origin+p,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined}),env);
-for(const msg of ['كيف أغيّر القارئ في تطبيق مصحف؟','تنبيه الفجر ما ظهر عندي.']) await req('/api/report',{message:msg,section:'القرآن',platform:'android',version:'تجريبي'},{Origin:APP_ORIGIN});
+for(const msg of ['كيف أغيّر القارئ في تطبيق مصحف؟','تنبيه الفجر ما ظهر عندي.']) await req('/api/report',{message:msg,image:jpeg.toString('base64'),section:'القرآن',platform:'android',version:'تجريبي'},{Origin:APP_ORIGIN});
 const h={Origin:APP_ORIGIN,Authorization:'Bearer '+'a'.repeat(64)};
 await req('/api/leaderboard',{name:'قارئ تجريبي',khatmas:3,ayahs:145,consent:true,termsVersion:1},h);
 const existing=(await(await req('/api/leaderboard')).json()).entries[0];

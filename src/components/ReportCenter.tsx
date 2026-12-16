@@ -1,3 +1,4 @@
+import { useFeaturePaused } from '../utils/featureStatus';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Send, ImagePlus, Loader2, ChevronRight, MessageCircleWarning, Plus, CheckCircle2, AlertTriangle } from 'lucide-react';
 import {
@@ -42,6 +43,7 @@ export const ReportFab: React.FC<{ audioVisible?: boolean; onOpen: () => void }>
 };
 
 export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initialSection: string }> = ({ open, onClose, initialSection }) => {
+  const intakePaused=useFeaturePaused('support_intake');
   const [status, setStatus] = useState<{ configured: boolean; replies: boolean } | null | 'checking'>('checking');
   const [view, setView] = useState<View>('new');
   const [threads, setThreads] = useState(loadSaved());
@@ -98,7 +100,7 @@ export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initia
   };
 
   const submit = async () => {
-    if (busy || (!message.trim() && !image)) return;
+    if (busy || intakePaused || (!message.trim() && !image)) return;
     setBusy(true);
     setNote(null);
     try {
@@ -115,6 +117,7 @@ export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initia
         ok: false,
         text:
           code === 'not_configured' ? 'الإبلاغ غير مفعّل بعد'
+          : code === 'paused' ? 'إرسال البلاغات متوقف مؤقتاً، والبلاغات السابقة ما زالت متاحة.'
           : code === 'rate_limited' ? 'بلاغات كثيرة بوقت قصير، جرّب بعد شوي'
           : code === 'image_too_big' ? 'الصورة كبيرة، جرّب وحدة أصغر'
           : 'ما وصل البلاغ، تأكد من الإنترنت وجرّب مرة ثانية',
@@ -150,7 +153,7 @@ export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initia
           className="flex-1 bg-transparent px-1 py-2 text-sm text-[var(--text)] resize-none focus:outline-none disabled:opacity-50"
           data-testid="report-message"
         />
-        <button type="button" onClick={submit} disabled={notConfigured || busy || (!message.trim() && !image)} className="w-10 h-10 shrink-0 rounded-xl bg-[var(--gold)] text-black flex items-center justify-center disabled:opacity-40 cursor-pointer" aria-label="إرسال" data-testid="report-send">
+        <button type="button" onClick={submit} disabled={notConfigured || intakePaused || busy || (!message.trim() && !image)} className="w-10 h-10 shrink-0 rounded-xl bg-[var(--gold)] text-black flex items-center justify-center disabled:opacity-40 cursor-pointer" aria-label="إرسال" data-testid="report-send">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 -scale-x-100" />}
         </button>
       </div>
@@ -177,6 +180,7 @@ export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initia
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {intakePaused && <p className="text-xs text-[var(--text2)]">إرسال البلاغات متوقف مؤقتاً. يمكنك قراءة البلاغات السابقة والردود.</p>}
           {status === 'checking' && view === 'new' && (
             <div className="flex items-center justify-center gap-2 text-xs text-[var(--text3)]"><Loader2 className="w-3.5 h-3.5 animate-spin" /> جاري التحقق…</div>
           )}

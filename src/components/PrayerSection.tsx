@@ -1,3 +1,4 @@
+import { isFeaturePaused, useFeaturePaused } from '../utils/featureStatus';
 import React, { useState, useEffect } from 'react';
 import { PrayerApiResponse, PrayerTimings } from '../types';
 import { WORLD_COUNTRIES, COUNTRY_CITIES, CALC_METHODS } from '../data/countries';
@@ -64,6 +65,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
   onUpdateLocation,
 }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
+  const onlinePrayerPaused = useFeaturePaused('live_prayer');
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
 
   const [activeTab, setActiveTab] = useState<'timings' | 'qibla'>('timings');
@@ -110,7 +112,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
     const cacheKey = `prayer_${cityName}_${countryName || ''}_${mId}`;
 
     try {
-      if (navigator.onLine) {
+      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
         const today = new Date();
         const dd = today.getDate();
         const mm = today.getMonth() + 1;
@@ -121,7 +123,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
         if (countryName) url += `&country=${encodeURIComponent(countryName)}`;
         const res = await fetch(url);
         const data = await res.json();
-        if (data.code === 200 && data.data?.timings) {
+        if (!isFeaturePaused('live_prayer') && data.code === 200 && data.data?.timings) {
           setPrayerData(data.data);
           setIsOfflineComputed(false);
           onUpdateLocation(cityName, countryName || '');
@@ -143,6 +145,12 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
       }
     } catch {}
 
+    if (isFeaturePaused('live_prayer') && !Object.hasOwn(CITY_COORDINATES, cityName)) {
+      setPrayerData(null);
+      setErrorMsg(isRtl ? 'اختر مدينة مدعومة محلياً أو استخدم موقع الجهاز لحساب المواقيت.' : 'Choose a locally supported city or use your device location to calculate prayer times.');
+      setLoading(false);
+      return;
+    }
     const offlineCalculated = getFallbackOfflineCalculation(cityName, mId);
     setPrayerData(offlineCalculated);
     setIsOfflineComputed(true);
@@ -151,8 +159,13 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
   };
 
   useEffect(() => {
-    fetchPrayerTimes(city || 'Mecca', country || 'Saudi Arabia', method);
-  }, []);
+    if (onlinePrayerPaused && userCoords) {
+      setPrayerData(calculateOfflinePrayerTimes(new Date(), userCoords.lat, userCoords.lng, undefined, method));
+      setIsOfflineComputed(true);
+    } else {
+      void fetchPrayerTimes(city || 'Mecca', country || 'Saudi Arabia', method);
+    }
+  }, [onlinePrayerPaused]);
 
   const handleGpsSearch = async () => {
     const hasPermission = await requestLocationPermission();
@@ -178,7 +191,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
       let detectedCity = 'GPS Location';
       let detectedCountry = '';
 
-      if (navigator.onLine) {
+      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
         try {
           const geoRes = await fetch(
             `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
@@ -197,14 +210,14 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
       setInputCity(detectedCity);
       setInputCountry(detectedCountry);
 
-      if (navigator.onLine) {
+      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
         const today = new Date();
         const url = `https://api.aladhan.com/v1/timings/${Math.floor(
           today.getTime() / 1000
         )}?latitude=${lat}&longitude=${lng}&method=${method}`;
         const res = await fetch(url);
         const data = await res.json();
-        if (data.code === 200) {
+        if (!isFeaturePaused('live_prayer') && data.code === 200) {
           setPrayerData(data.data);
           setIsOfflineComputed(false);
           onUpdateLocation(detectedCity, detectedCountry);
@@ -330,6 +343,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
 
   return (
     <div className="p-3.5 sm:p-6 max-w-2xl mx-auto pb-28 space-y-4 animate-fade-in">
+      {onlinePrayerPaused && <p className="text-xs text-[var(--text2)]">{isRtl ? 'البحث عبر الإنترنت متوقف مؤقتاً. نعرض الحساب المحلي للمواقيت.' : 'Online lookup is paused. Local prayer times are still available.'}</p>}
       {/* Mode Switcher: Prayer Times vs Qibla Compass */}
       <div className="flex items-center bg-[var(--bg2)] p-1 rounded-2xl border border-[var(--border2)] shadow-sm">
         <button

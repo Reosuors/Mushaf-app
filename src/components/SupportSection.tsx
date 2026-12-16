@@ -1,3 +1,4 @@
+import { useFeaturePaused } from '../utils/featureStatus';
 import React, { useState, useEffect } from 'react';
 import { TRANSLATIONS } from '../data/translations';
 import { Heart, Coffee, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
@@ -17,6 +18,7 @@ interface SupportSectionProps {
 
 export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
+  const paymentsPaused = useFeaturePaused('app_support');
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
 
   const [stats, setStats] = useState({ prayers: 0, azkar: 0, tasbih: 0 });
@@ -64,7 +66,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
 
           {/* Donation: Google Play Billing in Play installs (NO external links), Ko-fi everywhere else */}
           <div className="mt-6">
-            {mode === 'external' && (
+            {!paymentsPaused && mode === 'external' && (
               <a
                 id="kofi-donation-btn"
                 href="https://ko-fi.com/mushaf_islamic"
@@ -76,7 +78,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
                 <span>{t.supportDonateBtn || 'ادعم التطبيق عبر Ko-fi'}</span>
               </a>
             )}
-            {mode === 'play' && <PlayDonation lang={lang} />}
+            {!paymentsPaused && mode === 'play' && <PlayDonation lang={lang} />}
+            {paymentsPaused && <p className="text-sm text-[var(--text2)]">{isRtl ? 'دفعات الدعم متوقفة مؤقتاً.' : 'Support payments are temporarily paused.'}</p>}
           </div>
         </div>
       </section>

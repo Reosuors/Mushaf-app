@@ -9,6 +9,7 @@ import { changed, limitedJson } from './common.mjs';
 export const SECTIONS = ['القرآن', 'القارئ', 'الرقية', 'الأذكار', 'مواقيت الصلاة', 'ادعمنا', 'الويدجت', 'أخرى'];
 export const TICKET_TTL = 60 * 60 * 24 * 30; // 30 days, seconds
 export const MAX_TEXT = 2000;
+export const MAX_ADMIN_IMAGE_B64 = 800_000; // Up to about 600 KB JPEG.
 export const MAX_IMAGE_B64 = 1_450_000; // ~1 MB JPEG as base64
 const REPORT_LIMIT = 6; // reports per 10 minutes per IP
 const RL_WINDOW = 600; // seconds
@@ -24,11 +25,17 @@ export function makeD1Store(db) {
       await db.prepare('INSERT OR REPLACE INTO kv(key, value, expires_at) VALUES (?, ?, ?)')
         .bind(key, String(value), Date.now() + ttlSec * 1000).run();
     },
+    async delete(key) { await db.prepare('DELETE FROM kv WHERE key=?').bind(key).run(); },
     async append(key, message, event, ttlSec) {
       const result = await db.prepare(`UPDATE kv SET value=json_insert(value,'$.msgs[#]',json(?)),expires_at=?
         WHERE key=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM json_each(kv.value,'$.msgs')
           WHERE json_extract(json_each.value,'$.event')=?)`)
         .bind(JSON.stringify({...message,event}), Date.now()+ttlSec*1000, key, Date.now(), event).run();
+      if (changed(result)) {
+        const id=key.slice('mushaf:t:'.length);
+        await db.prepare('UPDATE kv SET expires_at=? WHERE key GLOB ? AND expires_at>?')
+          .bind(Date.now()+ttlSec*1000,`mushaf:p:${id}:*`,Date.now()).run();
+      }
       return !!changed(result);
     },
     async incr(key, ttlSec) {
@@ -78,7 +85,9 @@ export function telegram(token, f = fetch) {
     },
     fileUrl: async (fileId) => {
       const file = await call('getFile', { file_id: fileId });
-      return `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+      const path = file?.file_path;
+      if(typeof path !== 'string' || !/^[A-Za-z0-9_./-]+$/.test(path) || path.split('/').some(x=>!x || x==='.' || x==='..')) throw new Error('bad_file_path');
+      return `https://api.telegram.org/file/bot${token}/${path}`;
     },
   };
 }
@@ -138,7 +147,7 @@ export async function submit(env, input, deps) {
     if (!added) return { status:409,body:{ok:false,error:'ticket_changed'} };
     t.msgs=(await loadTicket(store,t.id))?.msgs||[];
     await store.set(msgKey(sent.message_id), t.id, TICKET_TTL);
-    return { status: 200, body: { ok: true, ticket: t.id, replies: true, msgs: t.msgs.map(({event,...m})=>m) } };
+    return { status: 200, body: { ok: true, ticket: t.id, replies: true, msgs: t.msgs.map(({event,imageHash,...m})=>m) } };
   }
 
   const section = SECTIONS.includes(String(input.section)) ? String(input.section) : 'أخرى';
@@ -147,7 +156,7 @@ export async function submit(env, input, deps) {
   const t = { id, section, platform, version, createdAt: Date.now(), root: sent.message_id, msgs: [{ from: 'user', text, photo: sent.photo, at: Date.now() }] };
   await saveTicket(store, t);
   await store.set(msgKey(sent.message_id), id, TICKET_TTL);
-  return { status: 200, body: { ok: true, ticket: id, replies: true, msgs: t.msgs.map(({event,...m})=>m) } };
+  return { status: 200, body: { ok: true, ticket: id, replies: true, msgs: t.msgs.map(({event,imageHash,...m})=>m) } };
 }
 
 /** Telegram webhook update: a developer reply (Telegram "Reply") is attached to the ticket it answers. */
@@ -177,6 +186,48 @@ export async function onTelegramUpdate(env, update, deps) {
   return { handled: true, ticket: t.id };
 }
 
+const PHOTO_MARKER = /^mushaf-photo:([a-f0-9]{32})$/;
+export function decodeReplyJpeg(data) {
+  if(typeof data!=='string' || data.length>MAX_ADMIN_IMAGE_B64 || data.length<8 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data))return null;
+  try {
+    const raw=atob(data), bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    return bytes[0]===255 && bytes[1]===216 && bytes[2]===255 && bytes.at(-2)===255 && bytes.at(-1)===217 ? bytes : null;
+  } catch { return null; }
+}
+export const supportPhotoKey = (ticket, marker) => `mushaf:p:${ticket}:${PHOTO_MARKER.exec(marker)?.[1]||''}`;
+
+async function boundedPhoto(response) {
+  const max=2_000_000;
+  const len=Number(response.headers.get('Content-Length')||0);
+  if(!response.ok || len>max || !response.body){ await response.body?.cancel().catch(()=>{}); return null; }
+  const reader=response.body.getReader();
+  const chunks=[];let total=0;
+  try {
+    while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;
+      if(total>max){await reader.cancel();return null;}chunks.push(value);}
+    const bytes=new Uint8Array(total);let pos=0;
+    for(const c of chunks){bytes.set(c,pos);pos+=c.byteLength;}
+    return bytes;
+  } finally {reader.releaseLock();}
+}
+export async function supportPhoto(env,store,ticket,fileId) {
+  try {
+    if(typeof fileId!=='string')return null;
+    if(PHOTO_MARKER.test(fileId)) {
+      const bytes=decodeReplyJpeg(await store.get(supportPhotoKey(ticket,fileId)));
+      return bytes?{bytes,type:'image/jpeg'}:null;
+    }
+    if(!env.TELEGRAM_BOT_TOKEN || !/^[A-Za-z0-9_-]{1,256}$/.test(fileId))return null;
+    const url=await telegram(env.TELEGRAM_BOT_TOKEN).fileUrl(fileId);
+    // Use the same Telegram fetch semantics as the existing reader-app photo route.
+    const bytes=await boundedPhoto(await fetch(url));
+    if(!bytes)return null;
+    if(bytes[0]===255 && bytes[1]===216 && bytes[2]===255)return {bytes,type:'image/jpeg'};
+    if(bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71 && bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10)return {bytes,type:'image/png'};
+    return null;
+  } catch { return null; }
+}
+
 /** What the app shows for a ticket: messages with photo links proxied through our server (never the bot token). */
 export function publicThread(t, base) {
   return {
@@ -198,15 +249,12 @@ export async function handleReport(request, env, json) {
 
   if (request.method === 'GET') {
     if (q.get('ticket') && q.get('photo')) {
-      // Photo in a thread: proxied so the bot token never reaches the app.
-      if (!token) return new Response('not found', { status: 404 });
       const t = await loadTicket(store, String(q.get('ticket')));
       const fileId = String(q.get('photo'));
       if (!t || !t.msgs.some((m) => m.photo === fileId)) return new Response('not found', { status: 404 });
-      const r = await fetch(await telegram(token).fileUrl(fileId));
-      if (!r.ok) return new Response('bad gateway', { status: 502 });
-      const headers = new Headers({ 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
-      return new Response(r.body, { status: 200, headers });
+      const photo=await supportPhoto(env,store,t.id,fileId);
+      if(!photo)return new Response('not available',{status:502});
+      return new Response(photo.bytes,{headers:{'Content-Type':photo.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
     }
     if (q.get('tickets')) {
       const ids = String(q.get('tickets')).split(',').slice(0, 30);

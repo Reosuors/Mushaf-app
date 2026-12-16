@@ -7,7 +7,7 @@ import worker from '../leaderboard/worker.mjs';
 
 function makeEnvironment() {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync(new URL('../leaderboard/migrations/0001_board.sql', import.meta.url), 'utf8'));
+  for (const name of ['0001_board.sql','0002_support.sql']) sqlite.exec(readFileSync(new URL('../leaderboard/migrations/'+name, import.meta.url), 'utf8'));
   return {
     MUSHAF_BOARD: {
       prepare(sql) {

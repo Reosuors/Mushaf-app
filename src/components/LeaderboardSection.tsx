@@ -1,3 +1,4 @@
+import { useFeaturePaused } from '../utils/featureStatus';
 import React, { useEffect, useRef, useState } from 'react';
 import { Trophy, Medal, RefreshCw, Loader2, Camera, Crown, WifiOff } from 'lucide-react';
 import { loadReadingProgress, calculateTotalReadAyahsCount } from '../utils/readingProgress';
@@ -102,6 +103,7 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
   const [savedMsg, setSavedMsg] = useState('');
   const [consent, setConsent] = useState(false);
   const [published, setPublished] = useState(false);
+  const postingPaused=useFeaturePaused('board_publishing');
   const [moderated, setModerated] = useState(false);
   const [terms, setTerms] = useState<number | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -155,7 +157,7 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
   };
 
   const submit = async () => {
-    if (saving || state !== 'ready' || !consent || form.name.trim().length < 2 || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))) return;
+    if (saving || postingPaused || state !== 'ready' || !consent || form.name.trim().length < 2 || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))) return;
     setSaving(true);
     setSavedMsg('');
     try {
@@ -168,7 +170,8 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
       setSavedMsg(result.submission === 'pending' ? (isRtl ? 'وصلت البطاقة للمراجعة، وما رح تظهر للناس قبل الموافقة.' : 'Your card was submitted for review. It is not visible yet.') : (isRtl ? 'اننشرت بطاقتك باللوحة المشتركة.' : 'Your card is on the shared leaderboard.'));
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
-      if (code === 'banned' || code === 'terms_required') {
+      if (code==='paused') setSavedMsg(isRtl ? 'النشر متوقف مؤقتاً؛ يمكنك حفظ البطاقة على جهازك.' : 'Publishing is paused; you can save your card on your device.');
+      else if (code === 'banned' || code === 'terms_required') {
         setSavedMsg(isRtl ? 'النشر غير متاح. حدّث اللوحة وتأكد من شروط النشر.' : 'Publishing is unavailable. Refresh the board and check the publishing terms.');
         await load();
       } else if (code === 'invalid') setSavedMsg(isRtl ? 'استخدم اسم عرض من حرفين على الأقل بدون رموز أو روابط.' : 'Use a display name of at least two characters, without symbols or links.');
@@ -275,6 +278,7 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
           <label className="flex gap-2 text-xs text-[var(--text2)]"><input type="checkbox" checked={termsAccepted} onChange={event=>setTermsAccepted(event.target.checked)} disabled={terms!==TERMS_VERSION || saving}/>{isRtl ? 'قرأت شروط اللوحة وبوافق عليها.' : 'I have read and agree to the leaderboard rules.'}</label>
           {terms!==TERMS_VERSION && <p className="text-xs text-[var(--text2)]">{isRtl ? 'حدّث التطبيق لقراءة أحدث شروط النشر.' : 'Update the app to read the latest rules before publishing.'}</p>}
         </div>}
+        {postingPaused && <p className="text-xs text-[var(--text2)]">{isRtl ? 'نشر البطاقات متوقف مؤقتاً؛ القراءة والحفظ المحلي ما زالا متاحين.' : 'Posting cards is paused. Reading and local drafts remain available.'}</p>}
         {submission === 'pending' && <p className="text-xs text-[var(--gold2)]">{isRtl ? 'بطاقتك قيد المراجعة ومش ظاهرة للناس بعد.' : 'Your card is under review and not visible to others yet.'}</p>}
         {submission === 'banned' && <p className="text-xs text-[var(--text2)]">{isRtl ? 'النشر غير متاح لهالجهاز. فيك تتواصل مع الدعم من التطبيق.' : 'Publishing is disabled for this device. You can contact support in the app.'}</p>}
         <label className="flex items-start gap-2 py-2 text-xs text-[var(--text2)] leading-relaxed">
@@ -283,7 +287,7 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={saveLocal} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs font-bold">{isRtl ? 'حفظ على الجهاز' : 'Save on this device'}</button>
-          <button type="button" onClick={submit} disabled={saving || !consent || form.name.trim().length < 2 || state !== 'ready' || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))} className="rounded-xl bg-[var(--gold)] text-black px-3 py-2 text-xs font-bold disabled:opacity-40">{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
+          <button type="button" onClick={submit} disabled={saving || postingPaused || !consent || form.name.trim().length < 2 || state !== 'ready' || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))} className="rounded-xl bg-[var(--gold)] text-black px-3 py-2 text-xs font-bold disabled:opacity-40">{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
           {published && <button type="button" onClick={remove} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs">{isRtl ? 'إزالة بطاقتي من اللوحة' : 'Remove my public card'}</button>}
         </div>
         {savedMsg && <p role="status" className="text-xs text-[var(--text2)] mt-2">{savedMsg}</p>}

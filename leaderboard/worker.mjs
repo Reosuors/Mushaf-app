@@ -1,3 +1,4 @@
+import { featurePaused, featureState } from './features.mjs';
 import { handleReport, handleTelegram } from './support.mjs';
 import { handleAdmin, ownerPrefix } from './admin.mjs';
 import { moderationEnabled, moderatedList, moderatedPublish, submitBoardFlag } from './moderation.mjs';
@@ -57,12 +58,20 @@ export default {
     const admin = ownerPrefix(env);
     if (admin && pathname.startsWith(admin)) return handleAdmin(request, env, admin);
     if (pathname === '/api/telegram') return handleTelegram(request, env, json);
-    if (!['/api/leaderboard','/api/leaderboard/flag','/api/report'].includes(pathname)) return reject('not_found', 404);
+    if (!['/api/leaderboard','/api/leaderboard/flag','/api/report','/api/features'].includes(pathname)) return reject('not_found', 404);
     if (origin && !allowed.includes(origin)) return reject('origin', 403);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (!env.MUSHAF_BOARD) return reject('unavailable', 503);
+    if (pathname === '/api/features') {
+      if(request.method!=='GET')return reject('method',405);
+      try{return json({ok:true,paused:await featureState(env.MUSHAF_BOARD)});}catch{return reject('unavailable',503);}
+    }
     if (pathname === '/api/report') {
       if (!['GET', 'POST'].includes(request.method)) return reject('method', 405);
+      if(request.method==='POST') {
+        try { if(await featurePaused(env.MUSHAF_BOARD,'support_intake'))return reject('paused',503); }
+        catch { return reject('unavailable',503); }
+      }
       return handleReport(request, env, json);
     }
     if (!env.BOARD_RATE) return reject('unavailable', 503);
@@ -92,6 +101,7 @@ export default {
         const { error, status, result } = await submitBoardFlag(request,db,owner,since);
         return error ? reject(error,status) : json({ok:true,...result});
       }
+      if(await featurePaused(db,'board_publishing'))return reject('paused',503);
       const payload = await limitedJson(request,MAX_BODY);
       const row = validate(payload);
       if (!row) return reject('invalid', 400);

@@ -1,6 +1,7 @@
+import { CATALOG, featureState, setFeature } from './features.mjs';
 import { ADMIN_HTML, ADMIN_JS, ADMIN_CSS } from './admin-ui.mjs';
 import { PUBLIC_ID, hex, hash, randomHex, limitedJson, changed } from './common.mjs';
-import { loadTicket, makeD1Store, ticketKey, telegram, TICKET_TTL, MAX_TEXT } from './support.mjs';
+import { loadTicket, makeD1Store, ticketKey, telegram, TICKET_TTL, MAX_TEXT, MAX_ADMIN_IMAGE_B64, decodeReplyJpeg, supportPhotoKey, supportPhoto } from './support.mjs';
 const PIN_CHECK = /^v2:([0-9a-f]{32}):([0-9a-f]{64})$/;
 const TOKEN = /^[0-9a-f]{64}$/;
 const COOKIE = '__Secure-mushaf-owner';
@@ -8,7 +9,7 @@ const LIFE = 4 * 3_600_000;
 const HEADERS = {
   'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff',
   'X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer',
-  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'Strict-Transport-Security':'max-age=31536000','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
 };
 const reply = (data, status=200, extras={}) => Response.json(data,{status,headers:{...HEADERS,...extras}});
@@ -119,28 +120,29 @@ async function ticket(env,id) {
     msgs:t.msgs.map((m,i)=>({from:m.from,text:m.text,at:m.at,photo:m.photo?i:null}))}});
 }
 async function ticketPhoto(env,id,index) {
-  const t=await loadTicket(makeD1Store(env.MUSHAF_BOARD),id), token=env.TELEGRAM_BOT_TOKEN;
-  const photo=t?.msgs?.[index]?.photo;
-  if(!token||!photo)return fail('not_found',404);
-  const u=await telegram(token).fileUrl(photo);
-  // The requested attachment is always from Telegram, never a link supplied by a visitor.
-  const r=await fetch(u,{redirect:'error'});
-  if(!r.ok)return fail('attachment_unavailable',502);
-  const type=r.headers.get('Content-Type')?.split(';')[0].toLowerCase()||'';
-  if(type && !['image/jpeg','image/png','application/octet-stream'].includes(type))return fail('attachment_unavailable',502);
-  return asset(r.body,type==='image/png'?'image/png':'image/jpeg');
+  const store=makeD1Store(env.MUSHAF_BOARD),t=await loadTicket(store,id);
+  const ref=t?.msgs?.[index]?.photo;
+  if(!ref)return fail('not_found',404);
+  const photo=await supportPhoto(env,store,id,ref);
+  return photo?asset(photo.bytes,photo.type):fail('attachment_unavailable',502);
 }
 async function ticketReply(env,id,input) {
-  const text=typeof input?.text==='string'?input.text.trim():'';
-  if(!text||text.length>MAX_TEXT||!PUBLIC_ID.test(input?.requestId||''))return fail('invalid',400);
+  const text=typeof input?.text==='string'?input.text.trim():'', image=input?.image??null;
+  if((!text&&!image)||text.length>MAX_TEXT||!PUBLIC_ID.test(input?.requestId||''))return fail('invalid',400);
+  if(image!==null && !decodeReplyJpeg(image))return fail('invalid_image',400);
   const store=makeD1Store(env.MUSHAF_BOARD),t=await loadTicket(store,id);
   if(!t)return fail('not_found',404);
-  const event=`admin:${input.requestId}`;
-  if(t.msgs.some(m=>m.event===event && m.text!==text))return fail('invalid',400);
-  const added=await store.append(ticketKey(id),{from:'dev',text,photo:null,at:Date.now()},event,TICKET_TTL);
+  const event=`admin:${input.requestId}`, imageHash=image?await hash(image):null;
+  const duplicate=old=>old?.text===text&&(old?.imageHash??null)===imageHash;
+  const prior=t.msgs.find(m=>m.event===event);
+  if(prior)return duplicate(prior)?reply({ok:true,duplicate:true,notified:null}):fail('invalid',400);
+  const photo=image?`mushaf-photo:${randomHex(16)}`:null;
+  if(photo)await store.set(supportPhotoKey(id,photo),image,TICKET_TTL);
+  const added=await store.append(ticketKey(id),{from:'dev',text,photo,at:Date.now(),...(imageHash?{imageHash}:{})},event,TICKET_TTL);
   if(!added){
+    if(photo)await store.delete(supportPhotoKey(id,photo));
     const fresh=await loadTicket(store,id), existing=fresh?.msgs?.find(m=>m.event===event);
-    return existing?.text===text ? reply({ok:true,duplicate:true,notified:null}) : fail('stale',409);
+    return duplicate(existing) ? reply({ok:true,duplicate:true,notified:null}) : fail('stale',409);
   }
   let notified=false;
   if(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID) {
@@ -173,6 +175,12 @@ export async function handleAdmin(request,env,prefix) {
       await db.prepare('DELETE FROM admin_session WHERE token_hash=?').bind(digest).run();
       return reply({ok:true},200,{'Set-Cookie':cookie('',prefix,0)});
     }
+    if(route==='api/features') {
+      if(request.method==='GET')return reply({ok:true,catalog:CATALOG,paused:await featureState(db)});
+      const input=await limitedJson(request,512);
+      if(!input||!await setFeature(db,input.key,input.paused))return fail('invalid',400);
+      return reply({ok:true,paused:await featureState(db)});
+    }
     if(route==='api/board')return request.method==='GET'?await boardQueue(db,url):await boardAction(db,await limitedJson(request,2048));
     if(route==='api/tickets' && request.method==='GET')return await tickets(db,url);
     const match=/^api\/tickets\/([0-9a-f]{32})(?:\/photo\/(\d{1,5}))?$/.exec(route);
@@ -180,7 +188,7 @@ export async function handleAdmin(request,env,prefix) {
       if(match[2]!==undefined && request.method==='GET')return await ticketPhoto(env,match[1],Number(match[2]));
       if(match[2]!==undefined)return fail('method',405);
       if(request.method==='GET')return await ticket(env,match[1]);
-      return await ticketReply(env,match[1],await limitedJson(request,16_000));
+      return await ticketReply(env,match[1],await limitedJson(request,MAX_ADMIN_IMAGE_B64+16_000));
     }
     return fail('not_found',404);
   }catch{ return fail('unavailable',503); }

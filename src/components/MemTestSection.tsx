@@ -1,3 +1,4 @@
+import { useFeaturePaused } from '../utils/featureStatus';
 import React, { useState, useEffect, useRef } from 'react';
 import { getSurahAyahs, stripBasmala } from '../utils/quranText';
 import { loadSavedReciter } from '../utils/quranAudio';
@@ -54,6 +55,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
   const [startAyah, setStartAyah] = useState<number>(1);
   const [testMode, setTestMode] = useState<'continuous' | 'nextAyah'>('continuous');
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
+  const voicePaused = useFeaturePaused('recitation_voice');
   const [autoListen, setAutoListen] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const [isTesting, setIsTesting] = useState<boolean>(false);
@@ -115,7 +117,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
     if (!isTesting) return;
     setVoiceError('');
     setIsListening(false);
-    if (autoListen) {
+    if (autoListen && !voicePaused) {
       autoListenTimerRef.current = setTimeout(() => {
         autoListenTimerRef.current = null;
         void startListening(false);
@@ -133,9 +135,15 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
       audioPlayerRef.current?.pause();
       if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
     };
-  }, [isTesting, currentAyahIndex, surahAyahs]);
+  }, [isTesting, currentAyahIndex, surahAyahs, voicePaused]);
+
+  useEffect(() => {
+    if (!voicePaused) return;
+    cancelVoice(); setAutoListen(false); setIsListening(false);
+  }, [voicePaused]);
 
   async function startListening(requestPermission: boolean) {
+    if (voicePaused) { setVoiceError(isRtl ? 'التسميع بالميكروفون متوقف مؤقتاً. اكتب الآية بدل ذلك.' : 'Microphone recitation is paused. You can type the verse instead.'); return; }
     if (recognitionRef.current || document.hidden) return;
     cancelVoice();
     const controller = new AbortController();
@@ -448,6 +456,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
               </div>
               <button
                 type="button"
+                disabled={voicePaused}
                 onClick={() => setAutoListen(!autoListen)}
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer flex items-center ${
                   autoListen ? 'bg-[var(--gold)] justify-end' : 'bg-[var(--bg4)] justify-start'
@@ -629,8 +638,9 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
 
               {/* Large Mic Button */}
               <button
+                disabled={voicePaused}
                 onClick={toggleListening}
-                className={`absolute end-3 bottom-3 p-3 rounded-2xl border transition-all cursor-pointer active:scale-95 shadow-md ${
+                className={`absolute end-3 bottom-3 p-3 rounded-2xl border transition-all cursor-pointer active:scale-95 shadow-md disabled:opacity-40 disabled:cursor-not-allowed ${
                   isListening
                     ? 'bg-red-500 text-white animate-pulse border-red-400 shadow-red-500/30'
                     : 'bg-[var(--gold)] text-black border-[var(--gold)] hover:bg-[var(--gold2)]'
@@ -641,7 +651,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
               </button>
             </div>
 
-            {voiceError && <p role="status" className="text-xs text-[var(--text2)]">{voiceError}</p>}
+            {(voicePaused || voiceError) && <p role="status" className="text-xs text-[var(--text2)]">{voicePaused ? (isRtl ? 'التسميع بالميكروفون متوقف مؤقتاً. اكتب الآية بدل ذلك.' : 'Microphone recitation is paused. You can type the verse instead.') : voiceError}</p>}
 
             {/* Actions Bar */}
             <div className="flex items-center gap-2">

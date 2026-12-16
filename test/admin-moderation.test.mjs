@@ -109,3 +109,60 @@ test('owner pagination: older support tickets and cards remain accessible',async
  assert.equal(page1.tickets.length,25);assert.equal(page1.more,true);assert.equal(page2.tickets.length,4);assert.equal(page2.more,false);
  const older=await(await admin(env,'board?entries=1',undefined,cookie)).json();assert.equal(older.entries.length,4);assert.equal(older.more.entries,false);
 });
+
+test('support media: opens an already-stored Telegram photo and a private image-only admin reply with the same reader client format',async()=>{
+ const {env,sqlite}=await fixture();const cookie=await logIn(env);const oldFetch=globalThis.fetch;const {readFileSync}=await import('node:fs');
+ const bytes=readFileSync(new URL('./fixtures/support-attachment.jpg',import.meta.url)); const image=bytes.toString('base64');
+ const id='d'.repeat(32), expiry=Date.now()+30*86400_000, now=Date.now();
+ const ticket={id,section:'أخرى',createdAt:now,root:100,msgs:[{from:'user',text:'old fixture',photo:'abc_test',at:now}]};
+ sqlite.prepare('INSERT INTO kv VALUES(?,?,?)').run('mushaf:t:'+id,JSON.stringify(ticket),expiry);
+ let notifications=0, uploads=0;
+ globalThis.fetch=async(u,opts)=>{u=String(u);if(u.endsWith('/getFile'))return Response.json({ok:true,result:{file_path:'photos/example.jpg'}});if(u.includes('/file/botMOCK/photos/example.jpg'))return new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}});if(u.endsWith('/sendMessage')){notifications++;return Response.json({ok:true,result:{message_id:101}});}if(u.endsWith('/sendPhoto'))uploads++; return new Response('unexpected',{status:500});};
+ try{
+  const p='tickets/'+id+'/photo/0';assert.equal((await admin(env,p)).status,401); const old=await admin(env,p,undefined,cookie);assert.equal(old.headers.get('content-type'),'image/jpeg');assert.deepEqual(Buffer.from(await old.arrayBuffer()),bytes);
+  const req={text:'',image,requestId:'c'.repeat(32)};
+  assert.equal((await admin(env,'tickets/'+id,{...req,image:'not a jpeg'},cookie)).status,400);
+  assert.deepEqual(await(await admin(env,'tickets/'+id,req,cookie)).json(),{ok:true,notified:true});
+  assert.equal((await(await admin(env,'tickets/'+id,req,cookie)).json()).duplicate,true);assert.equal(notifications,1);assert.equal(uploads,0);
+  const sent=await admin(env,'tickets/'+id+'/photo/1',undefined,cookie);assert.equal(sent.headers.get('content-type'),'image/jpeg');assert.deepEqual(Buffer.from(await sent.arrayBuffer()),bytes);
+  const thread=await(await app(env,'/api/report?tickets='+id)).json();assert.equal(thread.threads[0].msgs[1].from,'dev');assert.equal(thread.threads[0].msgs[1].text,'');
+  const reply=await app(env,thread.threads[0].msgs[1].photo);assert.deepEqual(Buffer.from(await reply.arrayBuffer()),bytes);
+  const wrong=thread.threads[0].msgs[1].photo.replace(id,'e'.repeat(32));assert.equal((await app(env,wrong)).status,404);
+ }finally{globalThis.fetch=oldFetch;}
+});
+
+test('features: all enabled by default; only owner can persist an enumerated pause and restore it',async()=>{
+ const {env,sqlite}=await fixture(), path='/api/features', key='recitation_voice';
+ const initial=await(await app(env,path)).json();assert.equal(Object.keys(initial.paused).length,5);assert(Object.values(initial.paused).every(v=>v===false));
+ assert.equal(sqlite.prepare("SELECT count(*) AS n FROM kv WHERE key GLOB 'mushaf:f:*'").get().n,0);
+ assert.equal((await app(env,path,'POST',null,{key,paused:true})).status,405);
+ assert.equal((await admin(env,'features',{key,paused:true})).status,401);
+ const cookie=await logIn(env);const catalog=await(await admin(env,'features',undefined,cookie)).json();assert.equal(Object.keys(catalog.catalog).length,5);
+ assert.equal((await admin(env,'features',{key,paused:true},cookie,{Origin:'https://unrelated.invalid'})).status,403);
+ for(const input of [{key:'unknown',paused:true},{key,paused:'true'},{key:'__proto__',paused:true}])assert.equal((await admin(env,'features',input,cookie)).status,400);
+ assert.equal((await admin(env,'features',{key,paused:true},cookie)).status,200);
+ const update=await(await app(env,path)).json();assert.deepEqual(update.paused,{...initial.paused,[key]:true});
+ assert.equal((await admin(env,'features',{key,paused:false},cookie)).status,200);
+ assert.deepEqual(await(await app(env,path)).json(),initial);
+});
+
+test('features: pause publishing and report intake only; existing board, removals, reports and admin replies survive',async()=>{
+ const {env}=await fixture({legacy:true}), cookie=await logIn(env), tg=mockTelegram(), board='/api/leaderboard', reports='/api/report';
+ try {
+  const previous=await(await app(env,reports,'POST',null,{message:'existing synthetic support ticket'})).json();assert(previous.ok);
+  const set=(key,paused)=>admin(env,'features',{key,paused},cookie);
+  for(const key of ['board_publishing','support_intake'])assert.equal((await set(key,true)).status,200);
+  const create=await app(env,board,'POST',letter,row);assert.equal(create.status,503);assert.equal((await create.json()).error,'paused');
+  const published=(await(await app(env,board)).json()).entries[0];assert(published.id);
+  assert.equal((await app(env,board+'/flag','POST',other,{id:published.id,kind:'profile',reason:'impersonation'})).status,200);
+  assert.equal((await app(env,board,'DELETE',letter)).status,200);
+  for(const input of [{message:'new ticket'},{ticket:previous.ticket,message:'reader follow-up'}]){
+   const out=await app(env,reports,'POST',null,input);assert.equal(out.status,503);assert.equal((await out.json()).error,'paused');
+  }
+  assert.equal((await admin(env,'tickets/'+previous.ticket,{requestId:'c'.repeat(32),text:'owner reply remains open'},cookie)).status,200);
+  assert.equal((await(await app(env,reports+'?tickets='+previous.ticket)).json()).threads[0].msgs.at(-1).text,'owner reply remains open');
+  for(const key of ['board_publishing','support_intake'])assert.equal((await set(key,false)).status,200);
+  assert.equal((await app(env,board,'POST',letter,row)).status,200);
+  assert.equal((await app(env,reports,'POST',null,{message:'new ticket after restore'})).status,200);
+ } finally {tg.close();}
+});
