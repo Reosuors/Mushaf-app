@@ -1,3 +1,5 @@
+import { MUSHAF_DESIGNS, type MushafDesignId } from '../data/mushafDesigns';
+import './MushafPager.css';
 import React, { useState, useEffect } from 'react';
 import { THEMES } from '../data/themes';
 import { DESIGN_STYLES, QURAN_FONTS } from '../data/designStyles';
@@ -32,6 +34,9 @@ interface ThemeModalProps {
   currentThemeId: string;
   currentDesignStyle: DesignStyleId;
   currentQuranFont?: QuranFontId;
+  initialTab?: 'designs' | 'mushaf';
+  currentMushafDesign: MushafDesignId;
+  onSelectMushafDesign: (id: MushafDesignId) => void;
   onSelectTheme: (themeId: string) => void;
   onSelectDesignStyle: (designId: DesignStyleId) => void;
   onSelectQuranFont?: (fontId: QuranFontId) => void;
@@ -44,13 +49,16 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
   currentThemeId,
   currentDesignStyle,
   currentQuranFont = 'amiri_quran',
+  initialTab = 'designs',
+  currentMushafDesign,
+  onSelectMushafDesign,
   onSelectTheme,
   onSelectDesignStyle,
   onSelectQuranFont,
   onClose,
   lang,
 }) => {
-  const [activeTab, setActiveTab] = useState<'themes' | 'designs' | 'fonts' | 'haptics'>('designs');
+  const [activeTab, setActiveTab] = useState<'themes' | 'designs' | 'fonts' | 'haptics' | 'mushaf'>('designs');
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => hapticFeedback.isEnabled());
   const [hapticIntensity, setHapticIntensity] = useState<HapticIntensity>(() => hapticFeedback.getIntensity());
   const hasVibrateSupport = isHapticSupported();
@@ -68,6 +76,8 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
     window.addEventListener('haptics_settings_changed', handleSync);
     return () => window.removeEventListener('haptics_settings_changed', handleSync);
   }, []);
+
+  useEffect(() => { if (isOpen) setActiveTab(initialTab); }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -140,6 +150,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label={isRtl ? 'إغلاق الإعدادات' : 'Close settings'}
             className="w-8 h-8 rounded-full bg-[var(--bg3)] text-[var(--text2)] flex items-center justify-center hover:text-[var(--text)] active:scale-95 transition-all cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -208,6 +219,15 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             <span className="truncate">{lang === 'ar' ? 'الاهتزاز' : 'Haptics'}</span>
           </button>
         </div>
+
+        <button type="button" aria-pressed={activeTab === 'mushaf'} onClick={() => {hapticFeedback.selection();setActiveTab('mushaf');}} className={`w-full mb-4 flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-bold cursor-pointer ${activeTab === 'mushaf' ? 'bg-[var(--gold2)] text-black border-[var(--gold2)]' : 'bg-[var(--bg3)] text-[var(--gold2)] border-[var(--border2)]'}`}><BookOpen size={17}/>{isRtl ? 'تصميم المصحف' : 'Mushaf design'}</button>
+
+        {activeTab === 'mushaf' && <div className="grid gap-2 pb-2" aria-label={isRtl ? 'تصاميم صفحات المصحف' : 'Mushaf page designs'}>
+          <p className="text-xs leading-relaxed text-[var(--text2)]">{isRtl ? 'يغيّر شكل الورق والزخرفة في «مصحف صفحات»، بدون تغيير نص القرآن أو ترتيب الصفحات.' : 'Changes the paper and borders in Mushaf pages, without changing the Quran text or page order.'}</p>
+          {MUSHAF_DESIGNS.map(design => <button key={design.id} type="button" aria-pressed={currentMushafDesign === design.id} data-design-choice={design.id} onClick={() => {hapticFeedback.selection();onSelectMushafDesign(design.id);}} className={`flex w-full items-center text-start gap-3 rounded-xl border p-3 cursor-pointer ${currentMushafDesign === design.id ? 'border-[var(--gold)] bg-[var(--gold)]/10' : 'border-[var(--border2)] bg-[var(--bg3)]'}`}>
+            <span className="mp-swatch" data-design={design.id} aria-hidden="true">✦</span><span className="flex-1"><b className="block text-[var(--gold2)] text-sm">{isRtl ? design.ar : design.en}</b><span className="text-xs text-[var(--text2)]">{isRtl ? design.noteAr : design.noteEn}</span></span>{currentMushafDesign === design.id && <Check className="text-[var(--gold)]" size={19} />}
+          </button>)}
+        </div>}
 
         {/* TAB 1: SITE LAYOUT & DESIGN STYLES */}
         {activeTab === 'designs' && (

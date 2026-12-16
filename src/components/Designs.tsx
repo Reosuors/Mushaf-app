@@ -257,6 +257,8 @@ interface ReaderProps {
   currentPlayingAyah: number | null;
   isPlaying: boolean;
   onBack: () => void;
+  onOpenMushafPages: (ayah?: number) => void;
+  onOpenMushafDesigns: () => void;
   onPlaySurah: (s: number) => void;
   onPlayAyah: (s: number, a: number) => void;
   onOpenTafsir: (s: number, a: number, text: string) => void;
@@ -266,7 +268,7 @@ interface ReaderProps {
 /** Reader layouts for the non-default designs. Same trusted text, same actions — different structure. */
 export const DesignReader: React.FC<ReaderProps> = ({
   design, surahNumber, initialAyahNumber, fontFamily, currentPlayingAyah, isPlaying,
-  onBack, onPlaySurah, onPlayAyah, onOpenTafsir, onNavigateSurah,
+  onBack, onOpenMushafPages, onOpenMushafDesigns, onPlaySurah, onPlayAyah, onOpenTafsir, onNavigateSurah,
 }) => {
   const info = SURAHS[surahNumber - 1];
   const [ayahs, setAyahs] = useState<AyahData[]>([]);
@@ -485,6 +487,11 @@ export const DesignReader: React.FC<ReaderProps> = ({
   return (
     <div className={`design-reader dr-${design}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} dir="rtl">
       {header}
+      <div className="flex flex-wrap items-center justify-center gap-2 py-2" aria-label="طريقة العرض">
+        <button type="button" aria-pressed="true" className="dr-btn dr-btn-gold">آية بآية</button>
+        <button type="button" onClick={() => onOpenMushafPages(sel || initialAyahNumber)} className="dr-btn">مصحف صفحات</button>
+        <button type="button" onClick={onOpenMushafDesigns} className="dr-btn">تصميم المصحف</button>
+      </div>
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-24 opacity-70"><Loader2 className="w-6 h-6 animate-spin" />جاري التحميل…</div>
       ) : body}

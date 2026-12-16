@@ -48,6 +48,7 @@ import {
   Check,
   SlidersHorizontal,
   EyeOff,
+  Palette,
   Eye,
 } from 'lucide-react';
 
@@ -60,6 +61,8 @@ interface SurahViewProps {
   currentPlayingAyah: number | null;
   isPlaying: boolean;
   currentQuranFont?: QuranFontId;
+  onOpenMushafPages: (ayah?: number) => void;
+  onOpenMushafDesigns: () => void;
   onBack: () => void;
   onSelectReciter: (reciter: Reciter) => void;
   onPlaySurah: (surahNumber: number) => void;
@@ -79,6 +82,8 @@ export const SurahView: React.FC<SurahViewProps> = ({
   currentPlayingAyah,
   isPlaying,
   currentQuranFont = 'amiri_quran',
+  onOpenMushafPages,
+  onOpenMushafDesigns,
   onBack,
   onSelectReciter,
   onPlaySurah,
@@ -126,9 +131,6 @@ export const SurahView: React.FC<SurahViewProps> = ({
     });
   };
 
-  const [viewMode, setViewMode] = useState<'verse' | 'continuous'>(() =>
-    (localStorage.getItem('mushaf_reader_view') as 'verse' | 'continuous') || 'verse'
-  );
   const [focusMode, setFocusMode] = useState<boolean>(false);
   const [showControls, setShowControls] = useState<boolean>(true);
   const [filterQuery, setFilterQuery] = useState('');
@@ -141,10 +143,6 @@ export const SurahView: React.FC<SurahViewProps> = ({
   const isMeccan = surahInfo.t === 'm' || surahInfo.t === 'مكية';
   const ayahRefs = useRef<Record<number, HTMLElement | null>>({});
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
-
-  useEffect(() => {
-    localStorage.setItem('mushaf_reader_view', viewMode);
-  }, [viewMode]);
 
   const ayahReference = (n: number) => `[${surahInfo.ar}: ${toArabicDigits(n)}]`;
   const ayahShareText = (n: number, text: string) => `﴿${text}﴾ ${ayahReference(n)}`;
@@ -208,7 +206,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
       window.clearTimeout(timer);
       obs.disconnect();
     };
-  }, [loading, ayahs, surahNumber, viewMode]);
+  }, [loading, ayahs, surahNumber]);
 
   const refreshProgress = () => {
     const p = loadReadingProgress();
@@ -371,35 +369,10 @@ export const SurahView: React.FC<SurahViewProps> = ({
         {/* Mode Switcher + Serene Focus Toggle */}
         <div className="flex items-center gap-1.5">
           <div className="flex items-center bg-[var(--bg3)] border border-[var(--border2)] p-0.5 rounded-xl">
-            <button
-              onClick={() => {
-                hapticFeedback.toggle();
-                setViewMode('verse');
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[0.72rem] font-bold transition-all cursor-pointer ${
-                viewMode === 'verse'
-                  ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black shadow-xs'
-                  : 'text-[var(--text2)] hover:text-[var(--text)]'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>{isRtl ? 'آيات' : 'Verses'}</span>
-            </button>
-            <button
-              onClick={() => {
-                hapticFeedback.toggle();
-                setViewMode('continuous');
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[0.72rem] font-bold transition-all cursor-pointer ${
-                viewMode === 'continuous'
-                  ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black shadow-xs'
-                  : 'text-[var(--text2)] hover:text-[var(--text)]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{isRtl ? 'مصحف' : 'Mushaf'}</span>
-            </button>
+            <button type="button" aria-pressed="true" aria-label={isRtl ? 'عرض آية بآية' : 'Verse-by-verse view'} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[0.72rem] font-bold bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black shadow-xs"><List className="w-3.5 h-3.5" />{isRtl ? 'آية بآية' : 'Verses'}</button>
+            <button type="button" onClick={() => {hapticFeedback.toggle(); onOpenMushafPages(lastReadAyahNumber || initialAyahNumber);}} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[0.72rem] font-bold text-[var(--text2)] hover:text-[var(--text)]"><BookOpen className="w-3.5 h-3.5" />{isRtl ? 'مصحف صفحات' : 'Mushaf pages'}</button>
           </div>
+          <button type="button" onClick={onOpenMushafDesigns} aria-label={isRtl ? 'تصميم المصحف' : 'Mushaf design'} className="w-9 h-9 rounded-xl border border-[var(--border2)] bg-[var(--bg3)] text-[var(--gold)] grid place-items-center cursor-pointer"><Palette className="w-4 h-4" /></button>
 
           <button
             onClick={toggleMemorize}
@@ -595,7 +568,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
       )}
 
       {/* Intra-Surah Search in Verse Mode */}
-      {viewMode === 'verse' && !focusMode && (
+      {!focusMode && (
         <div className="relative">
           <Search className="w-4 h-4 text-[var(--text3)] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -642,50 +615,8 @@ export const SurahView: React.FC<SurahViewProps> = ({
         </div>
       )}
 
-      {/* Continuous Illuminated Mushaf Manuscript Flow */}
-      {!loading && !errorMsg && viewMode === 'continuous' && (
-        <div className="manuscript-sheet rounded-[24px] p-5 sm:p-9 relative">
-          <span className="pointer-events-none absolute top-2.5 right-3.5 text-[var(--gold)]/60 text-sm select-none">۞</span>
-          <span className="pointer-events-none absolute top-2.5 left-3.5 text-[var(--gold)]/60 text-sm select-none">۞</span>
-
-          <div
-            className="font-quran text-justify dir-rtl select-text pt-2"
-            style={{
-              fontSize: `${fontSize}px`,
-              lineHeight: 2.55,
-              fontFamily: quranFontFamily,
-              textAlignLast: 'center',
-            }}
-          >
-            {ayahs.map((ayah) => {
-              const isCurrent = currentPlayingAyah === ayah.numberInSurah;
-              const displayText = stripBasmala(surahNumber, ayah.numberInSurah, ayah.text);
-              return (
-                <span
-                  key={ayah.number}
-                  ref={(el) => {
-                    ayahRefs.current[ayah.numberInSurah] = el;
-                  }}
-                  data-ayah={ayah.numberInSurah}
-                  onClick={() => (memorizeMode ? toggleReveal(ayah.numberInSurah) : onPlayAyah(surahNumber, ayah.numberInSurah))}
-                  className={`cursor-pointer transition-all duration-200 rounded-lg px-1 inline ${
-                    isCurrent
-                      ? 'bg-[var(--gold)]/22 text-[var(--gold3)] shadow-[0_0_16px_rgba(212,175,55,0.2)]'
-                      : 'hover:text-[var(--gold2)] text-[var(--text)]'
-                  } ${memorizeMode && !revealedAyahs.has(ayah.numberInSurah) ? 'mem-hidden' : ''}`}
-                  style={{ fontFamily: quranFontFamily }}
-                >
-                  {displayText}
-                  <AyahRosette numberLabel={toArabicDigits(ayah.numberInSurah)} active={isCurrent} />{' '}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Verse-by-Verse Illuminated Manuscript Cards */}
-      {!loading && !errorMsg && viewMode === 'verse' && (
+      {!loading && !errorMsg && (
         <div className="space-y-3">
           {filteredAyahs.map((ayah) => {
             const isAyahActive = currentPlayingAyah === ayah.numberInSurah;

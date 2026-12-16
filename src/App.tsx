@@ -1,3 +1,4 @@
+import { loadMushafDesign, type MushafDesignId } from './data/mushafDesigns';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Section, Reciter, RepeatSession, TafsirState, DesignStyleId, QuranFontId, AyahCardData } from './types';
 import { SURAHS } from './data/surahs';
@@ -31,6 +32,7 @@ import { AmbientFocusAudio } from './components/AmbientFocusAudio';
 import { getDownloadedSurahNumbers } from './utils/offlineStorage';
 
 // Section Views
+const MushafPager = React.lazy(() => import('./components/MushafPager').then(m => ({ default: m.MushafPager })));
 const PrayerSection = React.lazy(() => import('./components/PrayerSection').then((m) => ({ default: m.PrayerSection })));
 import { QuranSection } from './components/QuranSection';
 import { SurahView } from './components/SurahView';
@@ -98,6 +100,16 @@ export const App: React.FC = () => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
   const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | undefined>(undefined);
   const [isMemTestOpen, setIsMemTestOpen] = useState(false);
+  const [readerMode, setReaderMode] = useState<'verse' | 'pages'>(() => {
+    const saved = localStorage.getItem('mushaf_reader_view');
+    return saved === 'continuous' || saved === 'pages' ? 'pages' : 'verse';
+  });
+  const [mushafDesign, setMushafDesign] = useState<MushafDesignId>(loadMushafDesign);
+  const [themeEntry, setThemeEntry] = useState<'designs' | 'mushaf'>('designs');
+  const showMushafDesigns = () => { setThemeEntry('mushaf'); setIsThemeModalOpen(true); };
+  useEffect(() => { localStorage.setItem('mushaf_reader_view', readerMode); }, [readerMode]);
+  useEffect(() => { localStorage.setItem('mushaf_page_design', mushafDesign); }, [mushafDesign]);
+
 
   // 3. Location State
   const [city, setCity] = useState<string>(() => localStorage.getItem('mushaf_city') || 'Mecca');
@@ -601,6 +613,8 @@ export const App: React.FC = () => {
     });
   };
 
+  const isMushafPageOpen = !isMemTestOpen && selectedSurahNumber !== null && readerMode === 'pages';
+  const audioSurahInfo = SURAHS.find(s => s.n === curSurahAudioPlaying.current);
   const activeSurahInfo = selectedSurahNumber
     ? SURAHS.find((s) => s.n === selectedSurahNumber)
     : null;
@@ -684,9 +698,26 @@ export const App: React.FC = () => {
               lang={lang}
               onBack={() => setIsMemTestOpen(false)}
             />
-          ) : selectedSurahNumber !== null && currentDesignStyle !== 'modern' ? (
+          ) : selectedSurahNumber !== null && readerMode === 'pages' ? (
+            <MushafPager
+              surah={selectedSurahNumber}
+              initialAyah={selectedAyahNumber}
+              lang={lang}
+              design={mushafDesign}
+              fontFamily={(QURAN_FONTS.find(f => f.id === currentQuranFont) || QURAN_FONTS[0]).fontFamily}
+              activeSurah={curSurahAudioPlaying.current}
+              activeAyah={currentPlayingAyah}
+              onBack={() => { setSelectedSurahNumber(null); setSelectedAyahNumber(undefined); }}
+              onDesign={showMushafDesigns}
+              onVerses={({surah, ayah}) => {setSelectedSurahNumber(surah);setSelectedAyahNumber(ayah);setReaderMode('verse');}}
+              onPlay={playAyahAudio}
+              onTafsir={handleOpenTafsir}
+            />
+          ) : selectedSurahNumber !== null && !['modern', 'mushaf_page'].includes(currentDesignStyle) ? (
             <DesignReader
               design={currentDesignStyle}
+              onOpenMushafPages={(ayah) => {if (ayah) setSelectedAyahNumber(ayah);setReaderMode('pages');}}
+              onOpenMushafDesigns={showMushafDesigns}
               surahNumber={selectedSurahNumber}
               initialAyahNumber={selectedAyahNumber}
               fontFamily={(QURAN_FONTS.find((f) => f.id === currentQuranFont) || QURAN_FONTS[0]).fontFamily}
@@ -708,6 +739,8 @@ export const App: React.FC = () => {
           ) : selectedSurahNumber !== null ? (
             /* Surah Reader View */
             <SurahView
+              onOpenMushafPages={(ayah) => {if (ayah) setSelectedAyahNumber(ayah);setReaderMode('pages');}}
+              onOpenMushafDesigns={showMushafDesigns}
               surahNumber={selectedSurahNumber}
               initialAyahNumber={selectedAyahNumber}
               lang={lang}
@@ -811,14 +844,14 @@ export const App: React.FC = () => {
 
 
       {/* Report-a-problem floating button (with a badge when the developer replied) */}
-      <ReportFab audioVisible={audioVisible} onOpen={() => setIsReportOpen(true)} />
+      <div className={isMushafPageOpen ? 'hidden' : 'contents'}><ReportFab audioVisible={audioVisible} onOpen={() => setIsReportOpen(true)} /></div>
 
       {/* Persistent Floating Audio Player Bar */}
       <AudioPlayerBar
         visible={audioVisible}
         surahName={
-          activeSurahInfo
-            ? activeSurahInfo[lang as keyof typeof activeSurahInfo] || activeSurahInfo.ar
+          audioSurahInfo
+            ? audioSurahInfo[lang as keyof typeof audioSurahInfo] || audioSurahInfo.ar
             : 'تلاوة القرآن الكريم'
         }
         reciter={selectedReciter}
@@ -832,8 +865,8 @@ export const App: React.FC = () => {
         playbackRate={playbackRate}
         onChangePlaybackRate={setPlaybackRate}
         onOpenTafsir={() => {
-          if (selectedSurahNumber && currentPlayingAyah) {
-            handleOpenTafsir(selectedSurahNumber, currentPlayingAyah, '');
+          if (curSurahAudioPlaying.current && currentPlayingAyah) {
+            handleOpenTafsir(curSurahAudioPlaying.current, currentPlayingAyah, '');
           }
         }}
         onClose={() => {
@@ -900,6 +933,9 @@ export const App: React.FC = () => {
       {/* Theme & Design Picker Modal */}
       <ThemeModal
         isOpen={isThemeModalOpen}
+        initialTab={themeEntry}
+        currentMushafDesign={mushafDesign}
+        onSelectMushafDesign={setMushafDesign}
         currentThemeId={currentTheme}
         currentDesignStyle={currentDesignStyle}
         currentQuranFont={currentQuranFont}
@@ -915,7 +951,7 @@ export const App: React.FC = () => {
           setCurrentQuranFont(fontId);
           localStorage.setItem('quran_font_family', fontId);
         }}
-        onClose={() => setIsThemeModalOpen(false)}
+        onClose={() => {setIsThemeModalOpen(false);setThemeEntry('designs');}}
         lang={lang}
       />
 
@@ -935,7 +971,7 @@ export const App: React.FC = () => {
       />
 
       {/* Ambient Nature Focus Soundscapes (Rain, Birds, Waves, Breeze) */}
-      <AmbientFocusAudio lang={lang} />
+      <div className={isMushafPageOpen ? 'hidden' : 'contents'}><AmbientFocusAudio lang={lang} /></div>
 
       {/* Multilingual Tafsir & Translation Modal */}
       <TafsirModal
