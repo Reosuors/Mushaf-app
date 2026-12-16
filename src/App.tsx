@@ -44,7 +44,7 @@ const AboutSection = React.lazy(() => import('./components/AboutSection').then((
 const LeaderboardSection = React.lazy(() => import('./components/LeaderboardSection').then((m) => ({ default: m.LeaderboardSection })));
 const SupportSection = React.lazy(() => import('./components/SupportSection').then((m) => ({ default: m.SupportSection })));
 import { RECITERS, loadSavedReciter, saveReciter } from './utils/quranAudio';
-import { getDisplayAyahText } from './utils/quranText';
+import { getDisplayAyahText, toArabicDigits } from './utils/quranText';
 import { DesignHome, DesignReader } from './components/Designs';
 import { DESIGN_IDS, QURAN_FONTS } from './data/designStyles';
 import { stopRuqyah } from './utils/ruqyahPlayer';
@@ -156,6 +156,7 @@ export const App: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const curSurahAudioPlaying = useRef<number | null>(null);
   const curAyahAudioPlaying = useRef<number | null>(null);
+  const singleVersePlayback = useRef(false);
   const candidatesQueueRef = useRef<string[]>([]);
   const candidateIndexRef = useRef<number>(0);
   const callbacksRef = useRef<{
@@ -254,6 +255,7 @@ export const App: React.FC = () => {
 
   const handleAudioEnded = () => {
     if (quranInterruptedByRuqyah.current) return;
+    if (singleVersePlayback.current) {setIsPlaying(false);return;}
     // If in repetition session
     if (repeatSession && !repeatSession.stopped) {
       handleRepeatNextStep();
@@ -436,6 +438,7 @@ export const App: React.FC = () => {
       return;
     }
 
+    singleVersePlayback.current = false;
     curSurahAudioPlaying.current = surahNumber;
     curAyahAudioPlaying.current = null;
     setCurrentPlayingAyah(null);
@@ -446,8 +449,10 @@ export const App: React.FC = () => {
   };
 
   // Play single ayah audio using high-availability candidate CDNs
-  const playAyahAudio = async (surahNumber: number, ayahNumber: number) => {
+  const playAyahAudio = async (surahNumber: number, ayahNumber: number, single = false) => {
     if (!audioRef.current) return;
+    singleVersePlayback.current = single;
+    if (single && repeatSession) setRepeatSession(null);
     curSurahAudioPlaying.current = surahNumber;
     curAyahAudioPlaying.current = ayahNumber;
     setCurrentPlayingAyah(ayahNumber);
@@ -482,7 +487,7 @@ export const App: React.FC = () => {
     const info = SURAHS.find((s) => s.n === sn);
     if (info && sn && an) {
       const target = Math.max(1, Math.min(info.a, an + direction));
-      if (target !== an) playAyahAudio(sn, target);
+      if (target !== an) playAyahAudio(sn, target, singleVersePlayback.current);
     }
   };
 
@@ -615,9 +620,7 @@ export const App: React.FC = () => {
 
   const isMushafPageOpen = !isMemTestOpen && selectedSurahNumber !== null && readerMode === 'pages';
   const audioSurahInfo = SURAHS.find(s => s.n === curSurahAudioPlaying.current);
-  const activeSurahInfo = selectedSurahNumber
-    ? SURAHS.find((s) => s.n === selectedSurahNumber)
-    : null;
+  const tafsirSurahInfo = SURAHS.find(s => s.n === tafsirState.surahNumber);
 
   return (
     <div className="app-shell h-[100dvh] max-h-screen w-full bg-[var(--bg)] text-[var(--text)] flex flex-col font-sans transition-colors relative selection:bg-[var(--gold)] selection:text-black overflow-hidden">
@@ -710,8 +713,7 @@ export const App: React.FC = () => {
               onBack={() => { setSelectedSurahNumber(null); setSelectedAyahNumber(undefined); }}
               onDesign={showMushafDesigns}
               onVerses={({surah, ayah}) => {setSelectedSurahNumber(surah);setSelectedAyahNumber(ayah);setReaderMode('verse');}}
-              onPlay={playAyahAudio}
-              onTafsir={handleOpenTafsir}
+              onPlay={(surah,ayah) => playAyahAudio(surah,ayah,true)}
             />
           ) : selectedSurahNumber !== null && !['modern', 'mushaf_page'].includes(currentDesignStyle) ? (
             <DesignReader
@@ -854,6 +856,8 @@ export const App: React.FC = () => {
             ? audioSurahInfo[lang as keyof typeof audioSurahInfo] || audioSurahInfo.ar
             : 'تلاوة القرآن الكريم'
         }
+        pageAyahLabel={isMushafPageOpen && currentPlayingAyah ? (['ar','fa','ur'].includes(lang) ? `الآية ${toArabicDigits(currentPlayingAyah)}` : `Verse ${currentPlayingAyah}`) : undefined}
+        visibleTafsirLabel={isMushafPageOpen && currentPlayingAyah ? (['ar','fa','ur'].includes(lang) ? 'التفسير' : 'Tafsir') : undefined}
         reciter={selectedReciter}
         isPlaying={isPlaying}
         isLoading={isAudioLoading}
@@ -865,9 +869,8 @@ export const App: React.FC = () => {
         playbackRate={playbackRate}
         onChangePlaybackRate={setPlaybackRate}
         onOpenTafsir={() => {
-          if (curSurahAudioPlaying.current && currentPlayingAyah) {
-            handleOpenTafsir(curSurahAudioPlaying.current, currentPlayingAyah, '');
-          }
+          const sn=curSurahAudioPlaying.current, an=curAyahAudioPlaying.current;
+          if (sn && an) void getDisplayAyahText(sn,an).catch(()=> '').then(text=>handleOpenTafsir(sn,an,text));
         }}
         onClose={() => {
           if (audioRef.current) audioRef.current.pause();
@@ -979,8 +982,8 @@ export const App: React.FC = () => {
         surahNumber={tafsirState.surahNumber}
         ayahNumber={tafsirState.ayahNumber}
         surahName={
-          activeSurahInfo
-            ? (activeSurahInfo as any)[lang] || activeSurahInfo.ar
+          tafsirSurahInfo
+            ? String(tafsirSurahInfo[lang as keyof typeof tafsirSurahInfo] || tafsirSurahInfo.ar)
             : ''
         }
         ayahArabicText={tafsirState.ayahArabicText}
@@ -989,7 +992,7 @@ export const App: React.FC = () => {
         lang={lang}
         onPlayAyah={() => {
           if (tafsirState.surahNumber && tafsirState.ayahNumber) {
-            playAyahAudio(tafsirState.surahNumber, tafsirState.ayahNumber);
+            playAyahAudio(tafsirState.surahNumber, tafsirState.ayahNumber, isMushafPageOpen);
           }
         }}
         onClose={() => setTafsirState((prev) => ({ ...prev, isOpen: false }))}

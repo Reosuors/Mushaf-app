@@ -5,6 +5,8 @@ import { Reciter } from '../types';
 interface AudioPlayerBarProps {
   visible: boolean;
   surahName: string;
+  pageAyahLabel?: string;
+  visibleTafsirLabel?: string;
   reciter: Reciter | null;
   isPlaying: boolean;
   isLoading?: boolean;
@@ -22,6 +24,8 @@ interface AudioPlayerBarProps {
 export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   visible,
   surahName,
+  pageAyahLabel,
+  visibleTafsirLabel,
   reciter,
   isPlaying,
   isLoading = false,
@@ -97,7 +101,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
           <div className="min-w-0">
             <div className="font-amiri text-sm sm:text-base font-bold text-[var(--gold2)] truncate leading-tight">
-              {surahName || 'تلاوة القرآن الكريم'}
+              {surahName || 'تلاوة القرآن الكريم'}{pageAyahLabel && <span className="block sm:inline" data-playing-verse-label>{pageAyahLabel}</span>}
             </div>
             <div className="text-[0.66rem] text-[var(--text2)] truncate flex items-center gap-1.5">
               <span className="truncate">{reciter ? reciter.name.split('(')[0].trim() : 'مشاري العفاسي'}</span>
@@ -157,10 +161,11 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
           <button
             onClick={onOpenTafsir}
-            className="hidden xs:flex w-8 h-8 rounded-lg bg-[var(--bg3)] border border-[var(--border2)] items-center justify-center text-[var(--text2)] hover:text-[var(--gold2)] cursor-pointer"
+            className={`${visibleTafsirLabel ? 'flex gap-1 px-2 font-bold text-[0.65rem] text-[var(--gold2)]' : 'hidden xs:flex w-8 text-[var(--text2)]'} h-8 rounded-lg bg-[var(--bg3)] border border-[var(--border2)] items-center justify-center hover:text-[var(--gold2)] cursor-pointer`}
+            aria-label={visibleTafsirLabel || 'تفسير الآية'}
             title="تفسير الآية"
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-3.5 h-3.5" />{visibleTafsirLabel}
           </button>
 
           <button

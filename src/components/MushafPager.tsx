@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bookmark, BookmarkCheck, BookOpen, ChevronLeft, ChevronRight, List, Minus, Palette, Play, Plus, X } from 'lucide-react';
+import { ArrowRight, Bookmark, BookmarkCheck, BookOpen, ChevronLeft, ChevronRight, List, Minus, Palette, Plus } from 'lucide-react';
 import { SURAHS } from '../data/surahs';
 import { type MushafDesignId } from '../data/mushafDesigns';
 import { hapticFeedback } from '../utils/haptics';
@@ -8,12 +8,14 @@ import { getPage, toArabicDigits } from '../utils/quranText';
 import { loadReadingProgress, saveLastReadOnly, toggleBookmark } from '../utils/readingProgress';
 import './MushafPager.css';
 
+type DragFrame = { preview: MushafPage; direction: 1 | -1; progress: number; phase: 'drag' | 'commit' | 'cancel' };
+type TouchContact = {x: number; y: number; width: number; id: number; axis?: 'horizontal' | 'vertical'};
+
 type Props = {
   surah: number; initialAyah?: number; lang: string; design: MushafDesignId; fontFamily: string;
   activeSurah: number | null; activeAyah: number | null; onBack: () => void; onDesign: () => void;
   onVerses: (reference: PageReference) => void;
   onPlay: (surah: number, ayah: number) => void;
-  onTafsir: (surah: number, ayah: number, text: string) => void;
 };
 
 const initialFont = () => {
@@ -21,7 +23,7 @@ const initialFont = () => {
   return Number.isFinite(saved) ? Math.max(18, Math.min(46, saved)) : 25;
 };
 
-export function MushafPager({ surah, initialAyah, lang, design, fontFamily, activeSurah, activeAyah, onBack, onDesign, onVerses, onPlay, onTafsir }: Props) {
+export function MushafPager({ surah, initialAyah, lang, design, fontFamily, activeSurah, activeAyah, onBack, onDesign, onVerses, onPlay }: Props) {
   const arabic = ['ar','ur','fa'].includes(lang);
   const label = (ar: string, en: string) => arabic ? ar : en;
   const digits = (n: number) => arabic ? toArabicDigits(n) : String(n);
@@ -29,6 +31,10 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
   const initialPage = getPage(surah, initialRef.ayah);
   const [request, setRequest] = useState({ number: initialPage, direction: 0 });
   const [sheet, setSheet] = useState<MushafPage | null>(null);
+  const [dragFrame, setDragFrame] = useState<DragFrame | null>(null);
+  const dragState = useRef<DragFrame | null>(null);
+  const dragSettling = useRef<number | undefined>(undefined);
+  const neighbors = useRef(new Map<number, MushafPage>());
   const [oldSheet, setOldSheet] = useState<{ sheet: MushafPage; direction: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [focus, setFocus] = useState<PageReference>(initialRef);
@@ -38,14 +44,17 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
   const [jump, setJump] = useState('');
   const paper = useRef<HTMLDivElement>(null);
   const turnTimer = useRef<number | undefined>(undefined);
-  const contact = useRef<{ x: number; y: number; id: number } | null>(null);
+  const contact = useRef<TouchContact | null>(null);
   const skipClick = useRef(0);
   const latestSheet = useRef<MushafPage | null>(null);
   const firstLoad = useRef(true);
   const desiredInitial = useRef(initialRef);
   const admittedTurn = useRef(false);
+  const updateDrag = (frame: DragFrame | null) => {dragState.current=frame;setDragFrame(frame);};
+  const resetDrag = () => {window.clearTimeout(dragSettling.current);updateDrag(null);};
 
   useEffect(() => {
+    resetDrag();
     desiredInitial.current = { surah, ayah: initialAyah || 1 };
     firstLoad.current = true;
     setFocus(desiredInitial.current);
@@ -68,6 +77,7 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
       const reference = firstLoad.current ? desiredInitial.current : next.start;
       firstLoad.current = false;
       latestSheet.current = next;
+      resetDrag();
       setSheet(next);
       setFocus(reference);
       setSelection(null);
@@ -77,16 +87,23 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
     }).catch(() => { if (alive) {setFailed(true); admittedTurn.current = false;} });
     return () => {alive = false;};
   }, [request]);
-  useEffect(() => () => window.clearTimeout(turnTimer.current), []);
+  useEffect(() => () => {window.clearTimeout(turnTimer.current);window.clearTimeout(dragSettling.current);}, []);
+  useEffect(() => {
+    if (!sheet) return;
+    const nearby = new Map<number,MushafPage>(); neighbors.current=nearby;
+    for (const n of [sheet.number-1,sheet.number+1]) if(n>=1&&n<=MUSHAF_PAGE_COUNT) {
+      void getMushafPage(n).then(page=>nearby.set(n,page)).catch(()=>{});
+    }
+  },[sheet]);
 
   const changePage = (n: number) => {
-    if (!Number.isInteger(n) || n < 1 || n > MUSHAF_PAGE_COUNT || n === request.number || admittedTurn.current) return;
+    if (!Number.isInteger(n) || n < 1 || n > MUSHAF_PAGE_COUNT || n === request.number || admittedTurn.current || dragState.current) return;
     admittedTurn.current = true;
     hapticFeedback.navigation();
     setRequest({ number: n, direction: n > request.number ? 1 : -1 });
   };
   const chooseVerse = (v: PageVerse) => {
-    setFocus(v); setSelection(v);
+    setFocus(v); setSelection(v); onPlay(v.surah, v.ayah);
     const info = SURAHS[v.surah - 1];
     saveLastReadOnly(v.surah, v.ayah, info.ar, info.en);
     setSelectedSaved(loadReadingProgress().bookmarks.some(b => b.surahNumber === v.surah && b.ayahNumber === v.ayah));
@@ -104,7 +121,10 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
   };
   const sheetText = (data: MushafPage, outgoing = false) => (
     <article className="mp-folio" aria-hidden={outgoing || undefined} data-mushaf-page={outgoing ? undefined : data.number} dir="rtl">
-      <header className="mp-paper-head"><span>{SURAHS[data.start.surah - 1].ar}</span><span>الجزء {toArabicDigits(data.juz)}</span></header>
+      <header className="mp-paper-head"><span>{SURAHS[data.start.surah - 1].ar}</span>
+        {!outgoing && selection && <button type="button" className="mp-bookmark" aria-label={label('علامة للآية المحددة','Bookmark selected verse')} aria-pressed={selectedSaved}
+          onClick={()=>{const v=SURAHS[selection.surah-1];setSelectedSaved(toggleBookmark(selection.surah,selection.ayah,v.ar,v.en,selection.text));}}>{selectedSaved?<BookmarkCheck size={15}/>:<Bookmark size={15}/>} {label('علامة','Bookmark')}</button>}
+        <span>الجزء {toArabicDigits(data.juz)}</span></header>
       <div className="mp-writing" style={{ fontFamily, fontSize: `${size}px` }}>
         {data.groups.map(group => <section key={group.surah} data-page-surah={group.surah}>
           {group.verses[0].ayah === 1 && <h2 className="mp-cartouche">سورة {SURAHS[group.surah - 1].ar}</h2>}
@@ -125,8 +145,28 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
     </article>
   );
 
+  const finishContact = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const s=contact.current;if(!s||s.id!==e.pointerId)return;
+    contact.current=null;
+    const dx=e.clientX-s.x,dy=e.clientY-s.y;
+    const sideways=s.axis==='horizontal' || (s.axis!=='vertical' && Math.abs(dx)>=48 && Math.abs(dx)>=Math.abs(dy)*1.4);
+    if(sideways) skipClick.current=Date.now()+350;
+    const frame=dragState.current;
+    const threshold=Math.min(78,Math.max(45,s.width*.17));
+    const shouldCommit=!cancelled && sideways && Math.abs(dx)>=threshold;
+    if(!frame) {if(shouldCommit)changePage(number+(dx>0?1:-1));return;}
+    const agreesWithPreview=(dx>0?1:-1)===frame.direction;
+    if(shouldCommit&&agreesWithPreview) {
+      admittedTurn.current=true;hapticFeedback.navigation();
+      updateDrag({...frame,phase:'commit',progress:1});
+      dragSettling.current=window.setTimeout(()=>setRequest({number:frame.preview.number,direction:0}),185);
+    }else{
+      updateDrag({...frame,phase:'cancel',progress:0});
+      dragSettling.current=window.setTimeout(()=>updateDrag(null),185);
+    }
+  };
   const number = sheet?.number ?? initialPage;
-  const locked = !sheet || request.number !== number || !!oldSheet;
+  const locked = !sheet || request.number !== number || !!oldSheet || !!dragFrame;
   return <div className="mushaf-pager" data-testid="mushaf-pager" dir={arabic ? 'rtl' : 'ltr'}>
     <div className="mp-toolbar">
       <button type="button" onClick={onBack}><ArrowRight size={17} />{label('الفهرس','Index')}</button>
@@ -149,29 +189,38 @@ export function MushafPager({ surah, initialAyah, lang, design, fontFamily, acti
         <span>{label('اسحب يمينًا للتقدّم','Swipe right to advance')}</span>
         <button type="button" disabled={number === MUSHAF_PAGE_COUNT || locked} onClick={() => changePage(number+1)}>{label('الصفحة التالية','Next page')}<ChevronLeft size={19}/></button>
       </div>
-      <div ref={paper} className="mp-book" data-design={design} data-turn={oldSheet ? oldSheet.direction : undefined} tabIndex={0}
+      <div ref={paper} className="mp-book" data-design={design} data-turn={oldSheet ? oldSheet.direction : undefined}
+        data-drag-phase={dragFrame?.phase} data-drag-direction={dragFrame?.direction} data-drag-progress={dragFrame?.progress.toFixed(2)} tabIndex={0}
         aria-label={label('صفحة المصحف، اسحب للتقليب','Mushaf page, swipe to turn')}
         onKeyDown={e => {if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); changePage(number + (e.key === 'ArrowRight' ? 1 : -1)); }}}
-        onPointerDown={e => {if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) contact.current = {x:e.clientX,y:e.clientY,id:e.pointerId};}}
-        onPointerCancel={() => {contact.current=null;}}
-        onPointerUp={e => {
-          const s=contact.current; contact.current=null;
-          if (!s || s.id !== e.pointerId) return;
-          const dx=e.clientX-s.x,dy=e.clientY-s.y;
-          if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy)*1.4) {skipClick.current=Date.now()+350;changePage(number + (dx > 0 ? 1 : -1));}
+        onPointerDown={e => {
+          if(!locked && e.isPrimary && (e.pointerType!=='mouse'||e.button===0)) {skipClick.current=0;contact.current={x:e.clientX,y:e.clientY,width:e.currentTarget.clientWidth,id:e.pointerId};}
         }}
+        onPointerMove={e => {
+          const s=contact.current;if(!s||s.id!==e.pointerId||s.axis==='vertical')return;
+          const dx=e.clientX-s.x,dy=e.clientY-s.y;
+          if(!s.axis){
+            if(Math.abs(dx)<9&&Math.abs(dy)<9)return;
+            if(Math.abs(dy)>=Math.abs(dx)*1.15){s.axis='vertical';return;}
+            if(Math.abs(dx)<Math.abs(dy)*1.25)return;
+            s.axis='horizontal';try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* pointer ended */}
+          }
+          if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+          const direction=dx>=0?1:-1, preview=neighbors.current.get(number+direction);
+          if(!preview){if(dragState.current)updateDrag(null);return;}
+          const progress=Math.min(.92, Math.max(0,(Math.abs(dx)-7)/(Math.max(s.width,1)*.93)));
+          updateDrag({preview,direction,progress,phase:'drag'});
+        }}
+        onPointerCancel={e=>finishContact(e,true)}
+        onPointerUp={e=>finishContact(e)}
         onClickCapture={e => {if (Date.now()<skipClick.current) {e.preventDefault();e.stopPropagation();}}}
       >
-        {sheetText(sheet)}
+        {dragFrame && <div className="mp-drag-under" aria-hidden="true">{sheetText(dragFrame.preview,true)}</div>}
+        <div className="mp-drag-face" style={dragFrame ? {transform:`rotateY(${dragFrame.direction * Math.acos(1-dragFrame.progress)*180/Math.PI}deg)`} : undefined}>{sheetText(sheet)}</div>
         {oldSheet && <div className="mp-outgoing" aria-hidden="true">{sheetText(oldSheet.sheet,true)}</div>}
       </div>
 
     </>}
-    {selection && <div className="mp-actions" role="region" aria-label={label('خيارات الآية','Verse actions')}>
-      <header><b>{SURAHS[selection.surah - 1].ar} · {digits(selection.ayah)}</b><button type="button" aria-label={label('إغلاق خيارات الآية','Close verse actions')} onClick={()=>setSelection(null)}><X size={18}/></button></header>
-      <div><button type="button" onClick={()=>{onPlay(selection.surah,selection.ayah);setSelection(null);}}><Play size={17}/>{label('استماع','Listen')}</button>
-      <button type="button" onClick={()=>{onTafsir(selection.surah,selection.ayah,selection.text);setSelection(null);}}><BookOpen size={17}/>{label('تفسير','Tafsir')}</button>
-      <button type="button" aria-pressed={selectedSaved} onClick={()=>{const s=SURAHS[selection.surah-1];setSelectedSaved(toggleBookmark(selection.surah,selection.ayah,s.ar,s.en,selection.text));}}>{selectedSaved?<BookmarkCheck size={17}/>:<Bookmark size={17}/>} {label('علامة','Bookmark')}</button></div>
-    </div>}
+
   </div>;
 }
