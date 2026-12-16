@@ -1,50 +1,28 @@
 #!/usr/bin/env bash
-# Publish one built file to the GitHub Release for this version.
-# Usage: scripts/publish-release.sh VERSION LOCAL_FILE ASSET_NAME
-# Every build (Android, Windows, macOS) calls this. The first job to arrive creates
-# the release v$VERSION, copies the other platforms' files from the previous release
-# into it (so the "latest" links never point at a release with a missing file), then
-# marks it Latest. Each job then uploads its own fresh file, replacing any copy.
-# Permanent links: https://github.com/<owner>/<repo>/releases/latest/download/<ASSET_NAME>
-set -uo pipefail
-VERSION="$1"; FILE="$2"; NAME="$3"
-TAG="v$VERSION"
-ALL_ASSETS="Mushaf.apk Mushaf-Setup.exe Mushaf.dmg"
-export GH_REPO="${GITHUB_REPOSITORY}"
-
-STAGE="$(mktemp -d)"
-cp "$FILE" "$STAGE/$NAME"
-
+# Create a draft with no carried-forward assets; promote only when every direct package is freshly built.
+set -euo pipefail
+VERSION="$1"; FILE="$2"; NAME="$3"; TAG="v$VERSION"
+[[ "$VERSION" =~ ^1\.0\.[0-9]+$ ]] || { echo 'Invalid release version' >&2; exit 2; }
+case "$NAME" in Mushaf.apk|Mushaf-Setup.exe|Mushaf.dmg|Mushaf.aab) ;; *) exit 2;; esac
+export GH_REPO="${GITHUB_REPOSITORY:?}"
+stage=$(mktemp -d); trap 'rm -rf -- "$stage"' EXIT
+cp "$FILE" "$stage/$NAME"
+current=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+if [[ "$current" =~ ^v1\.0\.([0-9]+)$ ]] && (( 10#${VERSION##*.} <= 10#${BASH_REMATCH[1]} )); then
+  echo 'Will not change a latest or older release.' >&2; exit 1
+fi
 for attempt in 1 2 3 4 5; do
-  if gh release view "$TAG" >/dev/null 2>&1; then break; fi
-  PREV="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
-  if gh release create "$TAG" --title "Mushaf $VERSION" --target "$GITHUB_SHA" --latest=false \
-       --notes "Mushaf $VERSION — Android (Mushaf.apk), Windows (Mushaf-Setup.exe), Mac (Mushaf.dmg), Google Play upload (Mushaf.aab). Web: https://mishafapp32.vercel.app"; then
-    if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
-      SEED="$(mktemp -d)"
-      for a in $ALL_ASSETS; do
-        [ "$a" = "$NAME" ] && continue
-        gh release download "$PREV" -D "$SEED" -p "$a" >/dev/null 2>&1 || continue
-        gh release upload "$TAG" "$SEED/$a" >/dev/null 2>&1 || true   # a fresh build may already be there
-      done
-      rm -rf "$SEED"
-    fi
-    break
-  fi
-  sleep $((attempt * 5))
+  if gh release view "$TAG" >/tmp/mushaf-release-present 2>&1; then break; fi
+  if gh release create "$TAG" --title "Mushaf $VERSION" --target "$GITHUB_SHA" --draft --latest=false --notes 'في تحديث جديد لمصحف.'; then break; fi
+  sleep "$((attempt * 3))"
 done
-
-ok=0
-for attempt in 1 2 3 4 5; do
-  # Only freshly built assets get a version label. A carry-forward does not.
-  if gh release upload "$TAG" "$STAGE/$NAME#Mushaf $VERSION" --clobber; then ok=1; break; fi
-  sleep $((attempt * 10))
-done
-[ "$ok" = 1 ] || { echo "upload of $NAME to $TAG failed"; exit 1; }
-
-# Mark this release Latest once it has every file (fresh or carried over from the previous release).
-HAVE="$(gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null || true)"
-missing=0
-for a in $ALL_ASSETS; do echo "$HAVE" | grep -qx "$a" || missing=1; done
-if [ "$missing" = 0 ]; then gh release edit "$TAG" --latest >/dev/null && echo "$TAG is Latest"; fi
-echo "Published $NAME to $TAG"
+own_sha=$(gh release view "$TAG" --json targetCommitish -q .targetCommitish)
+[[ "$own_sha" == "$GITHUB_SHA" ]] || { echo 'Existing release has another commit; stopping.' >&2; exit 1; }
+gh release upload "$TAG" "$stage/$NAME#Mushaf $VERSION" --clobber
+if gh release view "$TAG" --json assets | jq -e --arg label "Mushaf $VERSION" '
+  [.assets[] | select(.label == $label and .size > 0 and .state == "uploaded") | .name] as $names
+  | (["Mushaf.apk","Mushaf-Setup.exe","Mushaf.dmg"] - $names | length) == 0' ; then
+  gh release edit "$TAG" --draft=false --latest
+else
+  echo 'Still a draft: waiting for the other fresh direct builds.'
+fi

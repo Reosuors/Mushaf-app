@@ -3,6 +3,7 @@ main = "worker.mjs"
 compatibility_date = "2026-01-01"
 
 [vars]
+MODERATION_ENABLED = "true"
 WEB_ORIGINS = "https://mishafapp32.vercel.app"
 
 [[d1_databases]]
