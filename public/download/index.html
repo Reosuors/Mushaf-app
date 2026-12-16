@@ -64,6 +64,10 @@ h2{font-size:clamp(22px,5vw,28px);margin:0 0 6px;color:var(--gold2);text-align:c
 .card h3 .em{font-size:26px}
 .card .meta{color:var(--text2);font-size:13px;margin-top:-6px}
 .card .btn{width:100%}
+.android-downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+.android-downloads .btn{font-family:inherit;font-size:clamp(11px,3vw,15px);padding:8px 4px;line-height:1.35;min-height:56px;min-width:0;text-align:center}
+.android-downloads .play-soon{background:var(--bg3);color:var(--text2);border:1px solid var(--border);flex-direction:column;gap:3px;cursor:default;opacity:1}
+.android-downloads .play-soon:active{transform:none}.android-downloads .play-soon small{font-size:.8em;color:var(--gold2);font-weight:700}
 .steps{margin:2px 0 0;padding-inline-start:22px;color:var(--text2);font-size:14px}
 .steps li{margin:3px 0}
 .steps b{color:var(--text)}
@@ -100,7 +104,7 @@ footer a{color:var(--text2)}
     <h1 data-en="Mushaf">مصحف</h1>
     <p class="lead" data-en="The Holy Quran in Uthmani script, with recitation, prayer times, adhkar and ruqyah — completely free and ad-free.">القرآن الكريم بالرسم العثماني، مع التلاوة ومواقيت الصلاة والأذكار والرقية — مجاني بالكامل وبدون إعلانات.</p>
     <div class="badges">
-      <span class="badge"><span data-en="Version">الإصدار</span> <b class="ltr" id="ver">1.0.44</b></span>
+      <span class="badge"><span data-en="Version">الإصدار</span> <b class="ltr" id="ver">1.0.45</b></span>
       <span class="badge" data-en="Android • iPhone • Windows • Mac • Web">أندرويد • آيفون • ويندوز • ماك • ويب</span>
     </div>
     <div class="cta">
@@ -117,7 +121,10 @@ footer a{color:var(--text2)}
         <span class="mine-tag" data-en="Your device">جهازك</span>
         <h3><span class="em">🤖</span><span data-en="Android">أندرويد</span></h3>
         <div class="meta"><span data-en="APK file">ملف APK</span> <span data-size-wrap="Mushaf.apk" hidden>· <span class="ltr" data-size="Mushaf.apk"></span></span></div>
-        <a class="btn btn-gold" href="https://github.com/Reosuors/Mushaf-app/releases/latest/download/Mushaf.apk" data-en="Download APK">تحميل APK</a>
+        <div class="android-downloads">
+          <a class="btn btn-gold" href="https://github.com/Reosuors/Mushaf-app/releases/latest/download/Mushaf.apk" data-en="Download APK">تحميل APK</a>
+          <button type="button" class="btn play-soon" disabled><span data-en="Google Play">متجر Google Play</span><small data-en="Coming soon">قريباً</small></button>
+        </div>
         <ol class="steps">
           <li data-en="Open the downloaded file from the notification or the &lt;b&gt;Downloads&lt;/b&gt; folder.">افتح الملف من الإشعار أو من مجلد <b>التنزيلات</b>.</li>
           <li data-en="If Android blocks it, tap &lt;b&gt;Settings&lt;/b&gt; and turn on &lt;b&gt;Allow from this source&lt;/b&gt;.">إذا ظهر تنبيه الحظر، اضغط <b>الإعدادات</b> وفعّل <b>السماح من هذا المصدر</b>.</li>
@@ -233,7 +240,7 @@ footer a{color:var(--text2)}
 </main>
 
 <footer><div class="wrap">
-  <p><span data-en="Mushaf — free and ad-free.">مصحف — مجاني وبدون إعلانات.</span> <span data-en="Version">الإصدار</span> <span class="ltr" id="ver2">1.0.44</span></p>
+  <p><span data-en="Mushaf — free and ad-free.">مصحف — مجاني وبدون إعلانات.</span> <span data-en="Version">الإصدار</span> <span class="ltr" id="ver2">1.0.45</span></p>
   <p><a href="https://github.com/Reosuors/Mushaf-app/releases" data-en="All versions">كل الإصدارات</a> · <a href="https://mishafapp32.vercel.app" class="ltr">mishafapp32.vercel.app</a></p>
 </div></footer>
 <script src="/download/app.js" defer></script>

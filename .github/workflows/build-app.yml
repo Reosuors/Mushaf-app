@@ -33,8 +33,8 @@ jobs:
     - name: Select direct release version
       shell: bash
       run: |
-        # Versions 42 (private Play) and 43–44 (coordinated direct) were built separately.
-        CODE=$((GITHUB_RUN_NUMBER + 3))
+        # Versions 42 (private Play) and 43–45 (coordinated direct) were built separately.
+        CODE=$((GITHUB_RUN_NUMBER + 4))
         echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
         echo "VERSION_NAME=1.0.$CODE" >> "$GITHUB_ENV"
         echo "VITE_APP_VERSION=1.0.$CODE" >> "$GITHUB_ENV"
