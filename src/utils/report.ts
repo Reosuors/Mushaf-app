@@ -9,7 +9,7 @@ const IS_NATIVE = !!(window as any).Capacitor?.isNativePlatform?.();
 const IS_DESKTOP = location.protocol === 'app:' || location.protocol === 'file:' || /Electron/i.test(navigator.userAgent);
 export const IS_PACKAGED_APP = IS_NATIVE || IS_DESKTOP;
 const DEPLOYED = DEPLOYED_SUPPORT_URL.trim().replace(/\/$/, '');
-export const API_BASE = import.meta.env.DEV
+export const API_BASE = (import.meta.env.DEV || import.meta.env.MODE === 'moderation-stage')
   ? ((import.meta.env.VITE_SUPPORT_URL as string | undefined) || '').replace(/\/$/, '')
   : DEPLOYED || (IS_PACKAGED_APP ? VERCEL_ORIGIN : '');
 export const REPORT_API = API_BASE + '/api/report';

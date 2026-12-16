@@ -4,7 +4,9 @@ import { loadReadingProgress, calculateTotalReadAyahsCount } from '../utils/read
 import { toArabicDigits } from '../utils/quranText';
 import { DEPLOYED_LEADERBOARD_URL } from '../data/leaderboardEndpoint';
 
-const BOARD_API = (import.meta.env.DEV ? import.meta.env.VITE_LEADERBOARD_URL || DEPLOYED_LEADERBOARD_URL : DEPLOYED_LEADERBOARD_URL).trim();
+const fixtureBuild = import.meta.env.MODE === 'moderation-stage';
+const BOARD_API = (fixtureBuild ? import.meta.env.VITE_LEADERBOARD_URL || ''
+  : import.meta.env.DEV ? import.meta.env.VITE_LEADERBOARD_URL || DEPLOYED_LEADERBOARD_URL : DEPLOYED_LEADERBOARD_URL).trim();
 const OWNER_KEY = 'mushaf_board_owner_v2';
 const FORM_KEY = 'mushaf_board_form_v1';
 const LOCAL_KEY = 'mushaf_board_local_v1';
