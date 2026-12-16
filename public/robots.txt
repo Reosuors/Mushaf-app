@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mishafapp32.vercel.app/sitemap.xml
