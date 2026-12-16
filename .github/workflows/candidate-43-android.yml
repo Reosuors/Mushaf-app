@@ -1,0 +1,142 @@
+name: Verify Mushaf 1.0.43 candidate for Android
+on:
+  push:
+    branches: [mushaf-release-candidate-43]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+    - name: Setup Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: 22
+
+    - name: Install Dependencies
+      run: |
+        npm install
+        npm install @capacitor/core@8.5.1 @capacitor/cli@8.5.1 @capacitor/android@8.5.1 @capacitor/assets@3.0.5 @capacitor/geolocation@8.2.2 @capacitor/local-notifications@8.3.1
+
+    - name: Build Web Assets
+      env:
+        VITE_APP_VERSION: '1.0.43'
+      run: npm run build
+
+    - name: Drop the gzip copy of the Quran text (Android packs assets itself; a .gz beside the .txt collides)
+      run: |
+        rm -f dist/quran/quran-uthmani.txt.gz
+        sed -i 's#,"/quran/quran-uthmani.txt.gz"##; s#"/quran/quran-uthmani.txt.gz",##' dist/sw.js
+        ! grep -q "quran-uthmani.txt.gz" dist/sw.js
+
+    - name: Initialize Capacitor
+      run: |
+        npx cap init "Mushaf" com.ahmad.mushaf --web-dir dist || true
+        npx cap add android || true
+
+    - name: Prepare Assets & Generate App Icon
+      run: |
+        mkdir -p assets
+        mkdir -p resources
+        if [ -f "public/icon.png" ]; then
+          cp public/icon.png assets/logo.png
+          cp public/icon.png assets/icon-only.png
+          cp public/icon.png resources/icon.png
+        elif [ -f "icon.png" ]; then
+          cp icon.png assets/logo.png
+          cp icon.png assets/icon-only.png
+          cp icon.png resources/icon.png
+        fi
+        npx @capacitor/assets generate --android --iconBackgroundColor '#121212' || true
+
+    - name: Configure Capacitor and preserve Android safe areas
+      run: |
+        cat <<EOF > capacitor.config.json
+        {
+          "appId": "com.ahmad.mushaf",
+          "appName": "Mushaf",
+          "webDir": "dist",
+          "android": {
+            "allowMixedContent": false
+          }
+        }
+        EOF
+
+        npx cap sync android
+        # Capacitor generates the manifest during the build; declare runtime permissions explicitly.
+        python3 - <<'PY'
+        from pathlib import Path
+        manifest = Path('android/app/src/main/AndroidManifest.xml')
+        text = manifest.read_text()
+        permissions = '''    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+            <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+            <uses-permission android:name="android.permission.RECORD_AUDIO" />
+        '''
+        marker = '<manifest '
+        start = text.find('>', text.find(marker)) + 1
+        if 'android.permission.ACCESS_FINE_LOCATION' not in text:
+            text = text[:start] + '\\n' + permissions + text[start:]
+            manifest.write_text(text)
+        PY
+        # Copy and register the persistent Android home-screen widget.
+        python3 scripts/prepare-widget-android.py
+
+    - name: Fix Duplicate Kotlin Classes
+      run: |
+        echo "configurations.all { resolutionStrategy.eachDependency { if (requested.group == 'org.jetbrains.kotlin') { useVersion '1.8.22' } } }" >> android/app/build.gradle
+
+    - name: Setup Java JDK
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@6cfc8b8e8bb586cc164bef1c478c1eea3a4d6a19
+
+    - name: Configure release signing (Play upload key from secrets)
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      run: |
+        echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+        test -s "$RUNNER_TEMP/upload.jks"
+        KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" python3 scripts/configure-release-signing.py
+
+    - name: Build signed direct release APK
+      env:
+        KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        VERSION_CODE: '43'
+        VERSION_NAME: '1.0.43'
+      run: |
+        cd android
+        chmod +x gradlew
+        ./gradlew assembleRelease
+        mkdir -p ../release
+        cp app/build/outputs/apk/release/app-release.apk ../release/Mushaf_release.apk
+
+    - name: Verify Android build and encrypt it for the release gate
+      shell: bash
+      run: |
+        set -euo pipefail
+        bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+        "$bt/apksigner" verify --verbose --print-certs release/Mushaf_release.apk
+        "$bt/zipalign" -c -P 16 4 release/Mushaf_release.apk
+        "$bt/aapt2" dump badging release/Mushaf_release.apk | sed -n '1,7p'
+        mkdir -p encrypted-output
+        openssl cms -encrypt -binary -aes-256-gcm -in release/Mushaf_release.apk -outform DER -out encrypted-output/Mushaf.apk.cms -recip scripts/mushaf-43-artifact-recipient.pem
+        rm -f "$RUNNER_TEMP/upload.jks"
+
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: mushaf-43-android-encrypted
+        path: encrypted-output/Mushaf.apk.cms
+        if-no-files-found: error
+        retention-days: 2
