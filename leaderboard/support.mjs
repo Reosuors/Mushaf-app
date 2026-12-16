@@ -1,3 +1,5 @@
+import { changed, limitedJson } from './common.mjs';
+
 // "إبلاغ عن مشكلة" (problem reports) on the shared Worker: reports go to the developer's Telegram through a bot,
 // and the developer's Telegram "Reply" comes back to the user's app. Storage is the same D1 database as the board
 // (table `kv`, migration 0002), so no Vercel environment variables and no Upstash account are needed.
@@ -21,6 +23,13 @@ export function makeD1Store(db) {
     async set(key, value, ttlSec) {
       await db.prepare('INSERT OR REPLACE INTO kv(key, value, expires_at) VALUES (?, ?, ?)')
         .bind(key, String(value), Date.now() + ttlSec * 1000).run();
+    },
+    async append(key, message, event, ttlSec) {
+      const result = await db.prepare(`UPDATE kv SET value=json_insert(value,'$.msgs[#]',json(?)),expires_at=?
+        WHERE key=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM json_each(kv.value,'$.msgs')
+          WHERE json_extract(json_each.value,'$.event')=?)`)
+        .bind(JSON.stringify({...message,event}), Date.now()+ttlSec*1000, key, Date.now(), event).run();
+      return !!changed(result);
     },
     async incr(key, ttlSec) {
       const now = Date.now();
@@ -125,10 +134,11 @@ export async function submit(env, input, deps) {
     const t = await loadTicket(store, String(input.ticket));
     if (!t) return { status: 404, body: { ok: false, error: 'no_ticket' } };
     const sent = await tg.send(chatId, formatReport({ ...t, ticket: t.id }, text, true), image, t.root);
-    t.msgs.push({ from: 'user', text, photo: sent.photo, at: Date.now() });
-    await saveTicket(store, t);
+    const added=await store.append(ticketKey(t.id),{from:'user',text,photo:sent.photo,at:Date.now()},`tg-user:${sent.message_id}`,TICKET_TTL);
+    if (!added) return { status:409,body:{ok:false,error:'ticket_changed'} };
+    t.msgs=(await loadTicket(store,t.id))?.msgs||[];
     await store.set(msgKey(sent.message_id), t.id, TICKET_TTL);
-    return { status: 200, body: { ok: true, ticket: t.id, replies: true, msgs: t.msgs } };
+    return { status: 200, body: { ok: true, ticket: t.id, replies: true, msgs: t.msgs.map(({event,...m})=>m) } };
   }
 
   const section = SECTIONS.includes(String(input.section)) ? String(input.section) : 'أخرى';
@@ -137,7 +147,7 @@ export async function submit(env, input, deps) {
   const t = { id, section, platform, version, createdAt: Date.now(), root: sent.message_id, msgs: [{ from: 'user', text, photo: sent.photo, at: Date.now() }] };
   await saveTicket(store, t);
   await store.set(msgKey(sent.message_id), id, TICKET_TTL);
-  return { status: 200, body: { ok: true, ticket: id, replies: true, msgs: t.msgs } };
+  return { status: 200, body: { ok: true, ticket: id, replies: true, msgs: t.msgs.map(({event,...m})=>m) } };
 }
 
 /** Telegram webhook update: a developer reply (Telegram "Reply") is attached to the ticket it answers. */
@@ -160,8 +170,8 @@ export async function onTelegramUpdate(env, update, deps) {
   const sizes = m.photo || [];
   const photo = sizes.length ? sizes[sizes.length - 1].file_id : null;
   if (!text && !photo) return { handled: false, why: 'empty' };
-  t.msgs.push({ from: 'dev', text, photo, at: Date.now() });
-  await saveTicket(deps.store, t);
+  const added=await deps.store.append(ticketKey(t.id),{from:'dev',text,photo,at:Date.now()},`tg-dev:${m.message_id}`,TICKET_TTL);
+  if (!added) return { handled:false,why:'duplicate_or_expired' };
   await deps.store.set(msgKey(m.message_id), t.id, TICKET_TTL);
   await deps.tg.call('setMessageReaction', { chat_id: m.chat.id, message_id: m.message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }).catch(() => {});
   return { handled: true, ticket: t.id };
@@ -214,7 +224,8 @@ export async function handleReport(request, env, json) {
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
   if ((await store.incr(`mushaf:rl:${ip}`, RL_WINDOW)) > REPORT_LIMIT) return json({ ok: false, error: 'rate_limited' }, 429);
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = await limitedJson(request,MAX_IMAGE_B64+32_000);
+    if(!body || typeof body !== 'object') return json({ok:false,error:'invalid'},400);
     const out = await submit({ ...env, TELEGRAM_CHAT_ID: chatId }, body, { store, tg: telegram(token) });
     if (out.body.ok) {
       const t = await loadTicket(store, out.body.ticket);

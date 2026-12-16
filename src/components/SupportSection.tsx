@@ -131,8 +131,8 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
           </h4>
           <p className="text-[0.7rem] text-[var(--text3)] mt-0.5 leading-relaxed">
             {isRtl
-              ? 'لا نجمع أي بيانات شخصية ولا نعرض أي إعلانات تجارية داخل كتاب الله.'
-              : 'Zero personal tracking and zero commercial advertisements.'}
+              ? 'لا نعرض إعلانات تجارية. اقرأ سياسة الخصوصية من قسم «عن التطبيق» لتعرف كيف تعمل الميزات الاختيارية.'
+              : 'No commercial ads. See About for the privacy policy and how optional features use data.'}
           </p>
         </div>
       </div>

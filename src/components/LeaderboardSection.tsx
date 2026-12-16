@@ -8,6 +8,20 @@ const BOARD_API = (import.meta.env.DEV ? import.meta.env.VITE_LEADERBOARD_URL ||
 const OWNER_KEY = 'mushaf_board_owner_v2';
 const FORM_KEY = 'mushaf_board_form_v1';
 const LOCAL_KEY = 'mushaf_board_local_v1';
+const BLOCKED_KEY = 'mushaf_board_blocked_v1';
+const TERMS_VERSION = 1;
+const VALID_ID = /^[0-9a-f]{32}$/;
+const FLAG_REASONS = [
+  ['abuse', 'مضايقة أو كراهية', 'Harassment or hate'], ['sexual', 'محتوى جنسي أو غير لائق', 'Sexual or explicit content'],
+  ['impersonation', 'انتحال', 'Impersonation'], ['privacy', 'انتهاك الخصوصية', 'Privacy violation'],
+  ['spam', 'احتيال أو محتوى مزعج', 'Scam or spam'], ['other', 'سبب آخر', 'Other'],
+] as const;
+function readBlocked(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(BLOCKED_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((id: unknown): id is string => typeof id === 'string' && VALID_ID.test(id)).slice(0, 2000) : [];
+  } catch { return []; }
+}
 
 interface Entry {
   name: string;
@@ -15,6 +29,7 @@ interface Entry {
   khatmas: number;
   ayahs: number;
   mine?: boolean;
+  id?: string;
 }
 
 function ownerToken(create = false): string | null {
@@ -35,12 +50,12 @@ function loadForm(): { name: string; photo: string | null } {
   }
 }
 
-async function boardRequest(method = 'GET', body?: Entry) {
+async function boardRequest(method = 'GET', body?: Entry, termsVersion?: number) {
   const token = ownerToken(method === 'POST');
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers['Content-Type'] = 'application/json';
-  const response = await fetch(BOARD_API, { method, headers, credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000), body: body ? JSON.stringify({ ...body, consent: true }) : undefined });
+  const response = await fetch(BOARD_API, { method, headers, credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000), body: body ? JSON.stringify({ ...body, consent: true, termsVersion }) : undefined });
   const result = await response.json();
   if (!response.ok || !result?.ok) throw new Error(result?.error || 'unavailable');
   return result;
@@ -85,7 +100,19 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
   const [savedMsg, setSavedMsg] = useState('');
   const [consent, setConsent] = useState(false);
   const [published, setPublished] = useState(false);
+  const [moderated, setModerated] = useState(false);
+  const [terms, setTerms] = useState<number | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [submission, setSubmission] = useState('none');
+  const [blocked, setBlocked] = useState<string[]>(readBlocked);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [flag, setFlag] = useState<{ id: string; name: string } | null>(null);
+  const [flagKind, setFlagKind] = useState<'entry'|'profile'>('entry');
+  const [flagReason, setFlagReason] = useState('abuse');
+  const [flagNote, setFlagNote] = useState('');
+  const [flagBusy, setFlagBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const flagRef = useRef<HTMLElement | null>(null);
   const progress = loadReadingProgress();
   const myKhatmas = progress.khatmaCount || 0;
   const myAyahs = calculateTotalReadAyahsCount(progress);
@@ -105,11 +132,15 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
       if (!Array.isArray(result.entries)) throw new Error('unavailable');
       setEntries(result.entries);
       setPublished(result.published === true);
+      setModerated(result.moderation === true);
+      setTerms(typeof result.termsVersion === 'number' ? result.termsVersion : null);
+      setSubmission(typeof result.submission === 'string' ? result.submission : 'none');
       setState('ready');
     } catch { setState('error'); }
   };
 
   useEffect(() => { void load(); }, []);
+  useEffect(() => { if (flag && flagRef.current) { flagRef.current.scrollIntoView({ block: 'nearest' }); flagRef.current.querySelector('select')?.focus({ preventScroll: true }); } }, [flag]);
 
   const pickPhoto = async (f: File | undefined) => {
     if (!f) return;
@@ -122,19 +153,23 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
   };
 
   const submit = async () => {
-    if (saving || state !== 'ready' || !consent || form.name.trim().length < 2) return;
+    if (saving || state !== 'ready' || !consent || form.name.trim().length < 2 || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))) return;
     setSaving(true);
     setSavedMsg('');
     try {
-      const result = await boardRequest('POST', { name: form.name.trim(), photo: form.photo, khatmas: myKhatmas, ayahs: myAyahs });
+      const result = await boardRequest('POST', { name: form.name.trim(), photo: form.photo, khatmas: myKhatmas, ayahs: myAyahs }, moderated ? TERMS_VERSION : undefined);
       setEntries(result.entries);
       setPublished(result.published === true);
+      setSubmission(result.submission || 'visible');
       setConsent(false);
       try { localStorage.setItem(FORM_KEY, JSON.stringify(form)); } catch {}
-      setSavedMsg(isRtl ? 'اننشرت بطاقتك باللوحة المشتركة.' : 'Your card is on the shared leaderboard.');
+      setSavedMsg(result.submission === 'pending' ? (isRtl ? 'وصلت البطاقة للمراجعة، وما رح تظهر للناس قبل الموافقة.' : 'Your card was submitted for review. It is not visible yet.') : (isRtl ? 'اننشرت بطاقتك باللوحة المشتركة.' : 'Your card is on the shared leaderboard.'));
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
-      if (code === 'invalid') setSavedMsg(isRtl ? 'استخدم اسم عرض من حرفين على الأقل بدون رموز أو روابط.' : 'Use a display name of at least two characters, without symbols or links.');
+      if (code === 'banned' || code === 'terms_required') {
+        setSavedMsg(isRtl ? 'النشر غير متاح. حدّث اللوحة وتأكد من شروط النشر.' : 'Publishing is unavailable. Refresh the board and check the publishing terms.');
+        await load();
+      } else if (code === 'invalid') setSavedMsg(isRtl ? 'استخدم اسم عرض من حرفين على الأقل بدون رموز أو روابط.' : 'Use a display name of at least two characters, without symbols or links.');
       else {
         setSavedMsg(isRtl ? 'ما قدرنا نأكد النشر. حدّث اللوحة قبل ما تجرّب مرة ثانية.' : 'Could not confirm publication. Refresh the board before retrying.');
         await load();
@@ -149,11 +184,36 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
       await boardRequest('DELETE');
       setConsent(false);
       setPublished(false);
+      setSubmission('none');
       setEntries(v => v.filter(entry => !entry.mine));
       setSavedMsg(isRtl ? 'انشالت بطاقتك من اللوحة المشتركة.' : 'Your card was removed from the shared board.');
       await load();
     } catch { setSavedMsg(isRtl ? 'ما قدرنا نأكد الحذف. حدّث اللوحة وحاول مرة ثانية.' : 'Could not confirm removal. Refresh the board and retry.'); }
     finally { setSaving(false); }
+  };
+
+  const filteredEntries = entries.filter(e => !e.id || !blocked.includes(e.id));
+  const updateBlock = (id: string, shouldBlock: boolean) => {
+    if (!VALID_ID.test(id)) return;
+    const next = shouldBlock ? [...new Set([...blocked, id])].slice(-2000) : blocked.filter(x => x !== id);
+    setBlocked(next);
+    try { localStorage.setItem(BLOCKED_KEY, JSON.stringify(next)); } catch { /* still hide for this session */ }
+    setFlagNote(shouldBlock ? (isRtl ? 'تم حظر الناشر على هالجهاز.' : 'Publisher blocked on this device.') : (isRtl ? 'انفك الحظر على هالجهاز.' : 'Publisher unblocked on this device.'));
+  };
+  const sendFlag = async () => {
+    if (!flag || flagBusy) return;
+    const token = ownerToken(true);
+    if (!token) return;
+    setFlagBusy(true);
+    try {
+      const response = await fetch(BOARD_API + '/flag', {method:'POST',headers:{Authorization: 'Bearer ' + token,'Content-Type':'application/json'},
+        body:JSON.stringify({id:flag.id,kind:flagKind,reason:flagReason}),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const result = await response.json();
+      if (!response.ok || !result?.reported) throw new Error('not_reported');
+      setFlag(null);
+      setFlagNote(isRtl ? 'وصل البلاغ للمراجعة. إذا بدك، فيك تحظر الناشر كمان.' : 'Report received for review. You can also block this publisher.');
+    } catch { setFlagNote(isRtl ? 'ما قدرنا نأكد وصول البلاغ. جرّب مرة ثانية.' : 'Could not confirm the report. Try again.'); }
+    finally { setFlagBusy(false); }
   };
 
   return (
@@ -206,17 +266,40 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
           </p>
         </div>
         {form.photo && <button type="button" className="text-xs text-[var(--gold2)] py-2" onClick={() => { setForm(v => ({ ...v, photo: null })); setConsent(false); }}>{isRtl ? 'إزالة الصورة' : 'Remove photo'}</button>}
+        {moderated && <div className="space-y-2 my-3 p-3 rounded-xl border border-[var(--border2)]">
+          <details><summary className="cursor-pointer font-semibold text-xs text-[var(--gold2)]">{isRtl ? 'شروط لوحة الختمات' : 'Leaderboard rules'}</summary>
+            <p className="mt-2 text-xs text-[var(--text2)] leading-relaxed">{isRtl ? 'انشر باسم وصورة مسموح لك تستخدمهم. ممنوع الإساءة، الكراهية، الصور الجنسية أو العنيفة، انتحال الآخرين، كشف معلوماتهم الخاصة، الاحتيال أو الإزعاج. يراجع المشرف البطاقات وقد يشيل المحتوى أو يمنع النشر. فيك تبلّغ عن أي بطاقة وتحظر صاحبها على جهازك، أو تشيل بطاقتك أنت. الأرقام ما بنتحقق منها بشكل مستقل.' : 'Use a display name and photo you have permission to share. Harassment, hate, sexual or graphic content, impersonation, sharing private information, scams and spam are prohibited. Cards are reviewed; the moderator can remove content or prevent publishing. You can report any card, block its publisher on this device, or remove your own card. Reading counts are self-reported.'}</p>
+          </details>
+          <label className="flex gap-2 text-xs text-[var(--text2)]"><input type="checkbox" checked={termsAccepted} onChange={event=>setTermsAccepted(event.target.checked)} disabled={terms!==TERMS_VERSION || saving}/>{isRtl ? 'قرأت شروط اللوحة وبوافق عليها.' : 'I have read and agree to the leaderboard rules.'}</label>
+          {terms!==TERMS_VERSION && <p className="text-xs text-[var(--text2)]">{isRtl ? 'حدّث التطبيق لقراءة أحدث شروط النشر.' : 'Update the app to read the latest rules before publishing.'}</p>}
+        </div>}
+        {submission === 'pending' && <p className="text-xs text-[var(--gold2)]">{isRtl ? 'بطاقتك قيد المراجعة ومش ظاهرة للناس بعد.' : 'Your card is under review and not visible to others yet.'}</p>}
+        {submission === 'banned' && <p className="text-xs text-[var(--text2)]">{isRtl ? 'النشر غير متاح لهالجهاز. فيك تتواصل مع الدعم من التطبيق.' : 'Publishing is disabled for this device. You can contact support in the app.'}</p>}
         <label className="flex items-start gap-2 py-2 text-xs text-[var(--text2)] leading-relaxed">
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} disabled={state !== 'ready' || saving} />
           {isRtl ? 'بوافق يننشر اسم العرض والصورة (إن وُجدت) وعدد الختمات والآيات بلوحة مفتوحة للجميع.' : 'I agree that anyone can see my display name, optional photo, and reading counts on the shared board.'}
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={saveLocal} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs font-bold">{isRtl ? 'حفظ على الجهاز' : 'Save on this device'}</button>
-          <button type="button" onClick={submit} disabled={saving || !consent || form.name.trim().length < 2 || state !== 'ready'} className="rounded-xl bg-[var(--gold)] text-black px-3 py-2 text-xs font-bold disabled:opacity-40">{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
+          <button type="button" onClick={submit} disabled={saving || !consent || form.name.trim().length < 2 || state !== 'ready' || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))} className="rounded-xl bg-[var(--gold)] text-black px-3 py-2 text-xs font-bold disabled:opacity-40">{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
           {published && <button type="button" onClick={remove} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs">{isRtl ? 'إزالة بطاقتي من اللوحة' : 'Remove my public card'}</button>}
         </div>
         {savedMsg && <p role="status" className="text-xs text-[var(--text2)] mt-2">{savedMsg}</p>}
       </div>
+
+      {moderated && <div className="text-xs space-y-2" aria-live="polite">
+        {flagNote && <p className="text-[var(--text2)]" role="status">{flagNote}</p>}
+        {blocked.length > 0 && <div className="bg-[var(--bg2)] border border-[var(--border2)] rounded-xl px-3 py-2">
+          <button type="button" className="text-[var(--gold2)]" aria-expanded={blockedOpen} onClick={()=>setBlockedOpen(v=>!v)}>{isRtl ? `الناشرين المحظورين (${num(blocked.length)})` : `Blocked publishers (${blocked.length})`}</button>
+          {blockedOpen && <ul className="mt-2 space-y-2">{blocked.map(id=><li key={id} className="flex items-center justify-between"><span>{entries.find(e=>e.id===id)?.name || `#${id.slice(0,8)}`}</span><button type="button" onClick={()=>updateBlock(id,false)} className="underline">{isRtl ? 'فك الحظر' : 'Unblock'}</button></li>)}</ul>}
+        </div>}
+      </div>}
+      {moderated && flag && <section ref={flagRef} className="bg-[var(--bg2)] border border-[var(--gold)]/40 rounded-xl p-3 space-y-2" aria-label={isRtl?'الإبلاغ عن بطاقة':'Report card'}>
+        <h3 className="text-sm text-[var(--gold2)]">{isRtl ? 'الإبلاغ عن: ' : 'Report: '}{flag.name}</h3>
+        <label className="flex justify-between items-center gap-2 text-xs">{isRtl ? 'الإبلاغ عن' : 'Report'}<select className="max-w-[65%] bg-[var(--bg3)] border rounded px-2 py-1" value={flagKind} onChange={e=>setFlagKind(e.target.value==='profile'?'profile':'entry')}><option value="entry">{isRtl ? 'البطاقة' : 'Card'}</option><option value="profile">{isRtl ? 'الناشر' : 'Publisher'}</option></select></label>
+        <label className="flex justify-between items-center gap-2 text-xs">{isRtl ? 'السبب' : 'Reason'}<select className="max-w-[65%] bg-[var(--bg3)] border rounded px-2 py-1" value={flagReason} onChange={e=>setFlagReason(e.target.value)}>{FLAG_REASONS.map(([id,ar,en])=><option key={id} value={id}>{isRtl?ar:en}</option>)}</select></label>
+        <div className="flex gap-3 text-xs"><button disabled={flagBusy} type="button" onClick={sendFlag} className="bg-[var(--gold)] text-black rounded-md px-3 py-2 font-semibold">{isRtl ? 'إرسال البلاغ' : 'Send report'}</button><button disabled={flagBusy} type="button" onClick={()=>setFlag(null)}>{isRtl ? 'إلغاء' : 'Cancel'}</button></div>
+      </section>}
 
       {/* Board */}
       {state === 'loading' && (
@@ -240,16 +323,16 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
           </button>
         </div>
       )}
-      {(state === 'ready') && entries.length === 0 && (
+      {(state === 'ready') && filteredEntries.length === 0 && (
         <p className="text-center text-[0.8rem] text-[var(--text3)] py-6">{isRtl ? 'لسا ما حدا سجّل — كون أول واحد! 🌟' : 'Nobody registered yet — be the first! 🌟'}</p>
       )}
       {(state === 'ready') &&
-        entries.map((e, i) => {
+        filteredEntries.map((e, i) => {
           const rank = i + 1;
           return (
             <div
-              key={e.name + i}
-              className={`flex items-center gap-3 rounded-2xl border p-3 backdrop-blur-lg transition-all ${
+              key={e.id || e.name + i}
+              className={`flex flex-wrap items-center gap-3 rounded-2xl border p-3 backdrop-blur-lg transition-all ${
                 rank === 1
                   ? 'bg-gradient-to-l from-[var(--gold)]/18 to-[var(--bg2)]/80 border-[var(--gold)]/50'
                   : 'bg-[var(--bg2)]/70 border-[var(--border2)]'
@@ -276,6 +359,10 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
                 <p className="text-base font-bold text-[var(--gold2)]">{num(e.khatmas)}</p>
                 <p className="text-[0.62rem] text-[var(--text3)]">{isRtl ? 'ختمة' : 'khatma'}</p>
               </div>
+              {moderated && e.id && VALID_ID.test(e.id) && !e.mine && <div className="basis-full flex gap-3 text-xs text-[var(--text2)] justify-end">
+                <button type="button" className="underline py-1" onClick={()=>{setFlagKind('entry');setFlagReason('abuse');setFlagNote('');setFlag({id:e.id!,name:e.name});}}>{isRtl ? 'إبلاغ' : 'Report'}</button>
+                <button type="button" className="underline py-1" onClick={()=>updateBlock(e.id!,true)}>{isRtl ? 'حظر الناشر' : 'Block publisher'}</button>
+              </div>}
             </div>
           );
         })}

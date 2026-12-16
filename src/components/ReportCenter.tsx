@@ -210,6 +210,7 @@ export const ReportCenter: React.FC<{ open: boolean; onClose: () => void; initia
           {view === 'new' && (
             <>
               <p className="text-xs text-[var(--text2)] leading-relaxed">صار معك شي غلط أو عندك اقتراح؟ اكتبلنا، بيوصل مباشرة للمطوّر وبيرد عليك هون. ما في داعي لتسجيل دخول.</p>
+              <p className="text-xs text-[var(--text2)] leading-relaxed">إذا أرسلت البلاغ، بيستلم المطوّر رسالتك والصورة إذا أرفقتها عبر تليغرام. لا تبعت كلمات مرور أو معلومات حسّاسة.</p>
               <label className="block text-xs font-bold text-[var(--text)]">
                 القسم
                 <select value={section} onChange={(e) => setSection(e.target.value)} className="mt-1 w-full bg-[var(--bg3)] border border-[var(--border2)] rounded-xl p-2.5 text-sm text-[var(--text)] focus:outline-none" data-testid="report-section">

@@ -39,7 +39,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ lang }) => {
       title: isRtl ? 'الخصوصية والوقف' : 'Privacy & Ad-Free',
       body: isRtl
         ? 'تطبيق مجاني بالكامل وخالٍ من الإعلانات والتتبع، يعمل بدون إنترنت ويحفظ علاماتك محلياً على جهازك.'
-        : '100% free, ad-free, offline-capable, and privacy-respecting.',
+        : 'Free and ad-free. Reading works offline and bookmarks stay on the device.',
+      link: '/privacy/online/index.html',
+      linkLabel: isRtl ? 'سياسة خصوصية هذه النسخة' : 'Privacy policy for this edition',
     },
   ];
 
@@ -81,12 +83,12 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ lang }) => {
                 {c.link && (
                   <a
                     href={c.link}
-                    target="_blank"
+                    target={c.link.startsWith('/') ? '_self' : '_blank'}
                     rel="noreferrer"
                     className="inline-block text-[0.7rem] text-[var(--gold)] hover:underline mt-1 font-semibold"
                     dir="ltr"
                   >
-                    {c.link}
+                    {c.linkLabel || c.link}
                   </a>
                 )}
               </div>
