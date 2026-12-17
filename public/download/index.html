@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Noto+Kufi+Arabic:wght@400;600;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 :root{--bg:#0B0E0D;--bg2:#111614;--bg3:#171E1B;--border:#2A342E;--gold:#D4AF37;--gold2:#E6C875;--text:#F4EFE6;--text2:#B2A896;--r:22px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -63,6 +64,7 @@ h2{font-size:clamp(22px,5vw,28px);margin:0 0 6px;color:var(--gold2);text-align:c
 .card h3{margin:0;font-size:20px;display:flex;align-items:center;gap:10px}
 .card h3 .em{font-size:26px}
 .card .meta{color:var(--text2);font-size:13px;margin-top:-6px}
+.card [data-size]{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .card .btn{width:100%}
 .android-downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
 .android-downloads .btn{font-family:inherit;font-size:clamp(11px,3vw,15px);padding:8px 4px;line-height:1.35;min-height:56px;min-width:0;text-align:center}
@@ -105,7 +107,7 @@ footer a{color:var(--text2)}
     <p class="lead" data-en="The Holy Quran in Uthmani script, with recitation, prayer times, adhkar and ruqyah — completely free and ad-free.">القرآن الكريم بالرسم العثماني، مع التلاوة ومواقيت الصلاة والأذكار والرقية — مجاني بالكامل وبدون إعلانات.</p>
     <div class="badges">
       <span class="badge"><span data-en="Version">الإصدار</span> <b class="ltr" id="ver">1.0.45</b></span>
-      <span class="badge" data-en="Android • iPhone • Windows • Mac • Web">أندرويد • آيفون • ويندوز • ماك • ويب</span>
+      <span class="badge" id="platforms" data-en="Android · iPhone · Windows · Mac · Web">أندرويد · آيفون · ويندوز · ماك · ويب</span>
     </div>
     <div class="cta">
       <a class="btn btn-gold btn-big" href="https://mishafapp32.vercel.app" data-en="Open the web app">افتح الموقع</a>
@@ -115,14 +117,14 @@ footer a{color:var(--text2)}
 
   <section id="download">
     <h2 data-en="Download for your device">حمّل التطبيق لجهازك</h2>
-    <p class="sub" data-en="Links always point to the newest version.">الروابط دائماً على آخر نسخة.</p>
+    <p class="sub" data-en="This page lists the downloads for one complete release.">الروابط بتعرض ملفات إصدار كامل واحد.</p>
     <div class="grid">
       <article class="card" id="c-android">
         <span class="mine-tag" data-en="Your device">جهازك</span>
-        <h3><span class="em">🤖</span><span data-en="Android">أندرويد</span></h3>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M8 5 6 2m10 3 2-3M5 10a7 7 0 0 1 14 0v8H5zm3 3h.01m8 0h.01"/></svg></span><span data-en="Android">أندرويد</span></h3>
         <div class="meta"><span data-en="APK file">ملف APK</span> <span data-size-wrap="Mushaf.apk" hidden>· <span class="ltr" data-size="Mushaf.apk"></span></span></div>
         <div class="android-downloads">
-          <a class="btn btn-gold" href="https://github.com/Reosuors/Mushaf-app/releases/latest/download/Mushaf.apk" data-en="Download APK">تحميل APK</a>
+          <a class="btn btn-gold" data-binary="Mushaf.apk" href="https://github.com/Reosuors/Mushaf-app/releases/download/v1.0.45/Mushaf.apk" data-en="Download APK">تحميل APK</a>
           <button type="button" class="btn play-soon" disabled><span data-en="Google Play">متجر Google Play</span><small data-en="Coming soon">قريباً</small></button>
         </div>
         <ol class="steps">
@@ -130,12 +132,12 @@ footer a{color:var(--text2)}
           <li data-en="If Android blocks it, tap &lt;b&gt;Settings&lt;/b&gt; and turn on &lt;b&gt;Allow from this source&lt;/b&gt;.">إذا ظهر تنبيه الحظر، اضغط <b>الإعدادات</b> وفعّل <b>السماح من هذا المصدر</b>.</li>
           <li data-en="Go back and tap &lt;b&gt;Install&lt;/b&gt;.">ارجع واضغط <b>تثبيت</b>.</li>
         </ol>
-        <div class="note" data-en="Already have an older version? It installs on top and keeps your data.">عندك نسخة قديمة؟ بتنثبت فوقها وبيضل كل شي محفوظ.</div>
+        <div class="note" data-en="Back up your reading progress before upgrading. This APK is for the official direct-download app.">خد نسخة احتياطية من تقدّمك قبل التحديث. ملف APK هذا للنسخة الرسمية اللي نزلتها مباشرة.</div>
       </article>
 
       <article class="card" id="c-ios">
         <span class="mine-tag" data-en="Your device">جهازك</span>
-        <h3><span class="em">🍎</span><span data-en="iPhone &amp; iPad">آيفون وآيباد</span></h3>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 5c1-3 3-4 5-4-1 3-3 4-5 4Zm0 3c-7-5-11 2-7 9 3 5 5 4 7 3 3 1 5 2 7-2l1-3c-5-2-5-6-1-8-3-2-5-1-7 1Z"/></svg></span><span data-en="iPhone &amp; iPad">آيفون وآيباد</span></h3>
         <div class="meta" data-en="Not on the App Store yet — add it to your home screen">غير متوفر على App Store حالياً — أضفه للشاشة الرئيسية</div>
         <a class="btn btn-gold" href="https://mishafapp32.vercel.app" data-en="Open in Safari">افتح في Safari</a>
         <ol class="steps">
@@ -148,31 +150,40 @@ footer a{color:var(--text2)}
 
       <article class="card" id="c-win">
         <span class="mine-tag" data-en="Your device">جهازك</span>
-        <h3><span class="em">🪟</span><span data-en="Windows">ويندوز</span></h3>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 5l8-1v7H3zm10-1 8-1v8h-8zm-10 9h8v7l-8-1zm10 0h8v8l-8-1z"/></svg></span><span data-en="Windows">ويندوز</span></h3>
         <div class="meta"><span data-en="Installer &lt;span class=&quot;ltr&quot;&gt;(.exe)&lt;/span&gt;">ملف تثبيت <span class="ltr">(.exe)</span></span> <span data-size-wrap="Mushaf-Setup.exe" hidden>· <span class="ltr" data-size="Mushaf-Setup.exe"></span></span></div>
-        <a class="btn btn-gold" href="https://github.com/Reosuors/Mushaf-app/releases/latest/download/Mushaf-Setup.exe" data-en="Download for Windows">تحميل للويندوز</a>
+        <a class="btn btn-gold" data-binary="Mushaf-Setup.exe" href="https://github.com/Reosuors/Mushaf-app/releases/download/v1.0.45/Mushaf-Setup.exe" data-en="Download for Windows">تحميل للويندوز</a>
         <ol class="steps">
           <li data-en="Open &lt;b&gt;Mushaf-Setup.exe&lt;/b&gt;.">افتح ملف <b>Mushaf-Setup.exe</b>.</li>
-          <li data-en="If you see &lt;b&gt;Windows protected your PC&lt;/b&gt;, click &lt;b&gt;More info&lt;/b&gt;.">إذا ظهرت رسالة <b class="ltr" style="white-space:nowrap">Windows protected your PC</b> اضغط <b class="ltr" style="white-space:nowrap">More info</b>.</li>
-          <li data-en="Then click &lt;b&gt;Run anyway&lt;/b&gt;.">بعدين اضغط <b class="ltr">Run anyway</b>.</li>
+          <li data-en="For x64 PCs. If Windows flags the installer, stop and use the web app instead.">لأجهزة ويندوز x64. إذا حذّر ويندوز من الملف، لا تتابع التثبيت واستخدم نسخة الويب.</li>
         </ol>
       </article>
 
       <article class="card" id="c-mac">
         <span class="mine-tag" data-en="Your device">جهازك</span>
-        <h3><span class="em">💻</span><span data-en="Mac">ماك</span></h3>
-        <div class="meta"><span data-en="Disk image &lt;span class=&quot;ltr&quot;&gt;(.dmg)&lt;/span&gt; — works on every Mac">ملف <span class="ltr">(.dmg)</span> — لكل أجهزة الماك</span> <span data-size-wrap="Mushaf.dmg" hidden>· <span class="ltr" data-size="Mushaf.dmg"></span></span></div>
-        <a class="btn btn-gold" href="https://github.com/Reosuors/Mushaf-app/releases/latest/download/Mushaf.dmg" data-en="Download for Mac">تحميل للماك</a>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M4 5h16v12H4zm-2 14h20"/></svg></span><span data-en="Mac">ماك</span></h3>
+        <div class="meta"><span data-en="Disk image (.dmg) for Intel and Apple silicon Macs">ملف <span class="ltr">(.dmg)</span> لأجهزة ماك بمعالج Intel أو Apple silicon</span> <span data-size-wrap="Mushaf.dmg" hidden>· <span class="ltr" data-size="Mushaf.dmg"></span></span></div>
+        <a class="btn btn-gold" data-binary="Mushaf.dmg" href="https://github.com/Reosuors/Mushaf-app/releases/download/v1.0.45/Mushaf.dmg" data-en="Download for Mac">تحميل للماك</a>
         <ol class="steps">
           <li data-en="Open the file and drag &lt;b&gt;Mushaf&lt;/b&gt; into &lt;b&gt;Applications&lt;/b&gt;.">افتح الملف واسحب <b>مصحف</b> إلى <b class="ltr">Applications</b>.</li>
-          <li data-en="The first time: &lt;b&gt;right-click&lt;/b&gt; the app → &lt;b&gt;Open&lt;/b&gt;.">أول مرة: <b>كليك يمين</b> على التطبيق ← <b class="ltr">Open</b>.</li>
-          <li data-en="Click &lt;b&gt;Open&lt;/b&gt; again in the message. After that it opens normally.">اضغط <b class="ltr">Open</b> مرة تانية بالرسالة، وبعدها بيفتح عادي.</li>
+          <li data-en="Version 1.0.46 requires macOS 13 or later. If macOS blocks the app, use the web app instead.">الإصدار 1.0.46 يتطلب macOS 13 أو أحدث. إذا حظر النظام التطبيق، استخدم نسخة الويب.</li>
+        </ol>
+      </article>
+
+      <article class="card" id="c-linux" hidden>
+        <span class="mine-tag" data-en="Your device">جهازك</span>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 5h12v12H6zm-2 14h16M9 9l2 2-2 2m4 0h3"/></svg></span><span data-en="Linux">لينكس</span></h3>
+        <div class="meta"><span data-en="AppImage for x86-64 (Intel/AMD)">ملف <bdi dir="ltr">AppImage</bdi> لمعالجات <bdi dir="ltr">x86-64</bdi></span> <span data-size-wrap="Mushaf-linux-x86_64.AppImage" hidden>· <span class="ltr" data-size="Mushaf-linux-x86_64.AppImage"></span></span></div>
+        <a class="btn btn-gold" data-binary="Mushaf-linux-x86_64.AppImage" data-en="Download for Linux">تحميل للينكس</a>
+        <ol class="steps">
+          <li data-en="Save the AppImage, then mark it executable in the file permissions.">احفظ ملف AppImage وفعّل السماح بالتنفيذ في خصائص الملف.</li>
+          <li data-en="Open it. If your distro cannot run AppImages, use the web app.">افتح الملف. إذا توزيعتك ما بتشغّل AppImage، استخدم نسخة الويب.</li>
         </ol>
       </article>
 
       <article class="card" id="c-web">
         <span class="mine-tag" data-en="Your device">جهازك</span>
-        <h3><span class="em">🌐</span><span data-en="Web — any device">الويب — أي جهاز</span></h3>
+        <h3><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m0 0h18m-9-9c4 4 4 14 0 18-4-4-4-14 0-18Z"/></svg></span><span data-en="Web — any device">الويب — أي جهاز</span></h3>
         <div class="meta ltr">mishafapp32.vercel.app</div>
         <a class="btn btn-gold" href="https://mishafapp32.vercel.app" data-en="Open the web app">افتح الموقع</a>
         <p class="steps" style="padding:0" data-en="Works in any browser with nothing to install, and keeps working offline after your first visit.">بيشتغل من أي متصفح بدون تثبيت، وبيضل يشتغل بدون إنترنت بعد أول زيارة.</p>
