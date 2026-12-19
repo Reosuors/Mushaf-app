@@ -143,6 +143,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
   const surahInfo = SURAHS.find((s) => s.n === surahNumber) || SURAHS[0];
   const isMeccan = surahInfo.t === 'm' || surahInfo.t === 'مكية';
   const ayahRefs = useRef<Record<number, HTMLElement | null>>({});
+  const readerBar = useRef<HTMLDivElement>(null);
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
 
   const ayahReference = (n: number) => `[${surahInfo.ar}: ${toArabicDigits(n)}]`;
@@ -259,11 +260,6 @@ export const SurahView: React.FC<SurahViewProps> = ({
         setAyahs(loadedAyahs);
         setBasmala(await getBasmalaText());
         setIsDownloaded(true);
-        if (initialAyahNumber) {
-          setTimeout(() => {
-            ayahRefs.current[initialAyahNumber]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 300);
-        }
       } catch {
         if (!isCancelled) {
           setErrorMsg(
@@ -305,6 +301,22 @@ export const SurahView: React.FC<SurahViewProps> = ({
     }
   };
 
+  // A linked verse can be taller than the viewport. Land at its first line,
+  // with space for the actual wrapped sticky toolbar rather than centering it.
+  useEffect(() => {
+    if (loading || !initialAyahNumber) return;
+    const frame = window.requestAnimationFrame(() => {
+      const verse = ayahRefs.current[initialAyahNumber];
+      const scroll = verse?.closest('main');
+      const bar = readerBar.current;
+      if (!verse || !scroll || !bar) return;
+      const stickyTop = Number.parseFloat(window.getComputedStyle(bar).top) || 0;
+      const top = scroll.scrollTop + verse.getBoundingClientRect().top - scroll.getBoundingClientRect().top - bar.offsetHeight - stickyTop - 10;
+      scroll.scrollTo({ top, behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loading, initialAyahNumber, surahNumber]);
+
   // Auto-scroll to actively reciting ayah
   useEffect(() => {
     if (currentPlayingAyah && ayahRefs.current[currentPlayingAyah]) {
@@ -342,7 +354,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
   return (
     <div className="max-w-4xl mx-auto p-3 sm:p-6 pb-32 space-y-4 animate-fade-in">
       {/* Sticky Minimalist Reader Bar */}
-      <div className="bg-[var(--bg2)]/92 backdrop-blur-xl border border-[var(--gold)]/22 rounded-2xl px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg sticky top-2 z-20">
+      <div ref={readerBar} data-classic-reader-bar className="bg-[var(--bg2)]/92 backdrop-blur-xl border border-[var(--gold)]/22 rounded-2xl px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg sticky top-2 z-20">
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
