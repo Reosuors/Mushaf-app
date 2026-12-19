@@ -1,10 +1,9 @@
 import { isFeaturePaused, useFeaturePaused } from '../utils/featureStatus';
-import React, { useState, useEffect } from 'react';
-import { PrayerApiResponse, PrayerTimings } from '../types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { WORLD_COUNTRIES, COUNTRY_CITIES, CALC_METHODS } from '../data/countries';
 import { TRANSLATIONS } from '../data/translations';
-import { calculateOfflinePrayerTimes, CITY_COORDINATES } from '../utils/prayerCalculator';
-import { saveOfflinePrayer, getOfflinePrayer } from '../utils/offlineStorage';
+import { PRAYER_CLOCK_KEYS, prayerCivilDay, prayerCountdown } from '../utils/prayerClock';
+import { loadPrayerBundle, loadPrayerPreferences, readPrayerChoice, savePrayerChoice, savePrayerPreferences, type AsrSchool, type LocationChoice, type PrayerBundle } from '../utils/prayerSchedule';
 import { QiblaCompass } from './QiblaCompass';
 import { AdhanSettingsModal } from './AdhanSettingsModal';
 import { checkPrayerTimesForAdhan, loadAdhanSettings } from '../utils/prayerNotifications';
@@ -70,272 +69,124 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
 
   const [activeTab, setActiveTab] = useState<'timings' | 'qibla'>('timings');
   const [showLocationForm, setShowLocationForm] = useState(false);
-  const [inputCity, setInputCity] = useState(city || 'Mecca');
-  const [inputCountry, setInputCountry] = useState(country || 'Saudi Arabia');
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [choice, setChoice] = useState<LocationChoice>(() => readPrayerChoice({city:city || 'Mecca',country:country || 'Saudi Arabia'}));
+  const [inputCity, setInputCity] = useState(choice.city);
+  const [inputCountry, setInputCountry] = useState(choice.country);
   const [selectedCountryCode, setSelectedCountryCode] = useState('');
   const [cityList, setCityList] = useState<string[]>([]);
-  const [method, setMethod] = useState<number>(4);
-  const [prayerData, setPrayerData] = useState<PrayerApiResponse | null>(null);
+  const [prefs, setPrefs] = useState(loadPrayerPreferences);
+  const {method,school}=prefs;
+  const [bundle, setBundle] = useState<PrayerBundle | null>(null);
   const [loading, setLoading] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [countdown, setCountdown] = useState<string>('');
-  const [countdownProgress, setCountdownProgress] = useState<number>(0.35);
-  const [nextPrayerKey, setNextPrayerKey] = useState<string>('Fajr');
-  const [isOfflineComputed, setIsOfflineComputed] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [refresh, setRefresh] = useState(0);
+  const [now,setNow]=useState(()=>Date.now());
   const [isAdhanModalOpen, setIsAdhanModalOpen] = useState(false);
-  const [adhanEnabled] = useState(() => loadAdhanSettings().enabled);
+  const [adhanEnabled,setAdhanEnabled] = useState(() => loadAdhanSettings().enabled);
+  const selectionVersion=useRef(0);
 
-  const prayerKeys = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+  const prayerData = bundle?.today.details;
+  const prayerKeys = PRAYER_CLOCK_KEYS;
+  const prayerNames: Record<string,string> = {Fajr:t.fajr,Sunrise:t.sunrise,Dhuhr:t.dhuhr,Asr:t.asr,Maghrib:t.maghrib,Isha:t.isha};
+  const events=useMemo(()=>bundle ? [...(bundle.yesterday?.events || []),...bundle.today.events,...(bundle.tomorrow?.events || [])].sort((a,b)=>a.at-b.at) : [],[bundle]);
+  const upcoming=prayerCountdown(now,events);
+  const nextPrayerKey=upcoming?.next.key || '';
+  const nextPrayerToday=upcoming?.next.day===bundle?.today.day;
+  const countdownProgress=upcoming?.progress || 0;
+  const hours=Math.floor((upcoming?.minutes ?? 0)/60), minutes=(upcoming?.minutes ?? 0)%60;
+  const number=(n:number)=>n.toLocaleString(isRtl?'ar-EG':'en-GB');
+  const countdown=upcoming ? (isRtl ? (hours ? `بعد ${number(hours)} س و ${number(minutes)} د` : `بعد ${number(minutes)} دقيقة`) : (hours ? `in ${hours}h ${minutes}m` : `in ${minutes}m`)) : (isRtl?'وقت الصلاة القادمة غير متاح':'Next prayer time unavailable');
+  const userCoords=choice.coords || (bundle?.place ? bundle.place.coords : null);
+  const nextIsTomorrow=!!upcoming && !!bundle && prayerCivilDay(upcoming.next.at,bundle.place.zone)!==prayerCivilDay(now,bundle.place.zone);
+  const nextSource = upcoming?.next.day === bundle?.tomorrow?.day ? bundle?.tomorrow?.source : bundle?.today.source;
 
-  const prayerNames: Record<string, string> = {
-    Fajr: t.fajr,
-    Sunrise: t.sunrise,
-    Dhuhr: t.dhuhr,
-    Asr: t.asr,
-    Maghrib: t.maghrib,
-    Isha: t.isha,
+  useEffect(()=>{
+    const connection=()=>setOnline(navigator.onLine);
+    const update=()=>setNow(Date.now());
+    const alertPrefs=()=>setAdhanEnabled(loadAdhanSettings().enabled);
+    window.addEventListener('online',connection); window.addEventListener('offline',connection);
+    window.addEventListener('adhan_settings_updated',alertPrefs); document.addEventListener('visibilitychange',update);
+    const timer=window.setInterval(update,12_000);
+    return ()=>{window.clearInterval(timer); window.removeEventListener('online',connection);window.removeEventListener('offline',connection);window.removeEventListener('adhan_settings_updated',alertPrefs); document.removeEventListener('visibilitychange',update);};
+  },[]);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    setLoading(true);setErrorMsg(null);setBundle(null);
+    loadPrayerBundle(choice,method,school,online&&!onlinePrayerPaused&&!isFeaturePaused('live_prayer'),Date.now(),ctrl.signal).then(value=>{
+      if(ctrl.signal.aborted) return;
+      setBundle(value);setNow(Date.now());
+      savePrayerChoice(choice);
+      onUpdateLocation(value.place.city,value.place.country);
+    }).catch(()=>{
+      if(ctrl.signal.aborted)return;
+      setErrorMsg(isRtl?'تعذّر تأكيد مواقيت هذه المدينة ومنطقتها الزمنية. تحقّق من المدينة والدولة، أو جرّب موقعك الحالي.':'Could not verify prayer times and the time zone for this location. Check the city and country or try your current location.');
+    }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
+    return ()=>ctrl.abort();
+  },[choice,method,school,online,onlinePrayerPaused,refresh,isRtl]);
+  useEffect(()=>{
+    if(bundle&&!loading&&prayerCivilDay(now,bundle.place.zone)!==bundle.today.day){setBundle(null);setRefresh(v=>v+1);}
+  },[bundle,now,loading]);
+  useEffect(()=>{if(bundle) checkPrayerTimesForAdhan(events,bundle.place.city,lang,now);},[bundle,events,lang,now]);
+
+  const fetchPrayerTimes=(cityName:string,countryName:string)=>{
+    if(!cityName.trim())return;
+    selectionVersion.current++;
+    setGpsLoading(false);
+    setChoice({city:cityName.trim(),country:countryName.trim()});
   };
-
-  const getFallbackOfflineCalculation = (cityName: string, methodId: number): PrayerApiResponse => {
-    const coords = CITY_COORDINATES[cityName] || CITY_COORDINATES['Mecca'];
-    return calculateOfflinePrayerTimes(new Date(), coords.lat, coords.lng, coords.tz, methodId);
+  const changePreferences=(newMethod:number,newSchool:AsrSchool)=>{
+    savePrayerPreferences(newMethod,newSchool);setPrefs({method:newMethod,school:newSchool});
   };
-
-  const fetchPrayerTimes = async (cityName: string, countryName?: string, methodId?: number) => {
-    if (!cityName) return;
-    setLoading(true);
-    setErrorMsg(null);
-
-    const mId = methodId || method;
-    const cacheKey = `prayer_${cityName}_${countryName || ''}_${mId}`;
-
-    try {
-      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
-        const today = new Date();
-        const dd = today.getDate();
-        const mm = today.getMonth() + 1;
-        const yyyy = today.getFullYear();
-        let url = `https://api.aladhan.com/v1/timingsByCity/${dd}-${mm}-${yyyy}?city=${encodeURIComponent(
-          cityName
-        )}&method=${mId}`;
-        if (countryName) url += `&country=${encodeURIComponent(countryName)}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!isFeaturePaused('live_prayer') && data.code === 200 && data.data?.timings) {
-          setPrayerData(data.data);
-          setIsOfflineComputed(false);
-          onUpdateLocation(cityName, countryName || '');
-          saveOfflinePrayer(cacheKey, data.data);
-          setLoading(false);
-          return;
-        }
-      }
-    } catch {}
-
-    try {
-      const cached = await getOfflinePrayer(cacheKey);
-      if (cached) {
-        setPrayerData(cached);
-        setIsOfflineComputed(true);
-        onUpdateLocation(cityName, countryName || '');
-        setLoading(false);
-        return;
-      }
-    } catch {}
-
-    if (isFeaturePaused('live_prayer') && !Object.hasOwn(CITY_COORDINATES, cityName)) {
-      setPrayerData(null);
-      setErrorMsg(isRtl ? 'اختر مدينة مدعومة محلياً أو استخدم موقع الجهاز لحساب المواقيت.' : 'Choose a locally supported city or use your device location to calculate prayer times.');
-      setLoading(false);
-      return;
-    }
-    const offlineCalculated = getFallbackOfflineCalculation(cityName, mId);
-    setPrayerData(offlineCalculated);
-    setIsOfflineComputed(true);
-    onUpdateLocation(cityName, countryName || '');
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    if (onlinePrayerPaused && userCoords) {
-      setPrayerData(calculateOfflinePrayerTimes(new Date(), userCoords.lat, userCoords.lng, undefined, method));
-      setIsOfflineComputed(true);
-    } else {
-      void fetchPrayerTimes(city || 'Mecca', country || 'Saudi Arabia', method);
-    }
-  }, [onlinePrayerPaused]);
 
   const handleGpsSearch = async () => {
-    const hasPermission = await requestLocationPermission();
-    if (!hasPermission) {
-      setErrorMsg(
-        isRtl
-          ? 'نحتاج إلى إذن الموقع لتحديد مدينتك تلقائياً. فعّل الإذن من إعدادات التطبيق ثم حاول مرة أخرى.'
-          : 'Location permission is required to detect your city. Enable it in app settings and try again.'
-      );
-      return;
-    }
-
-    setGpsLoading(true);
-    setErrorMsg(null);
+    const request=++selectionVersion.current;
+    setGpsLoading(true);setErrorMsg(null);
     try {
-      const pos: GeolocationPosition = await new Promise((res, rej) =>
-        navigator.geolocation.getCurrentPosition(res, rej, { timeout: 10000 })
-      );
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      setUserCoords({ lat, lng });
-
-      let detectedCity = 'GPS Location';
-      let detectedCountry = '';
-
-      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
+      const allowed=await requestLocationPermission();
+      if(request!==selectionVersion.current)return;
+      if(!allowed) {setErrorMsg(isRtl?'فعّل إذن الموقع لتحديد مدينتك تلقائياً.':'Enable location permission to use your current location.');return;}
+      const pos: GeolocationPosition=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:10000,maximumAge:0}));
+      const {latitude:lat,longitude:lng,accuracy}=pos.coords;
+      let cityName=isRtl?'الموقع الحالي':'Current location',countryName='';
+      if(navigator.onLine&&!onlinePrayerPaused&&!isFeaturePaused('live_prayer')) try {
+        const reverse=new AbortController(),timer=setTimeout(()=>reverse.abort(),2500);
         try {
-          const geoRes = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
-          );
-          const geoData = await geoRes.json();
-          detectedCity =
-            geoData.address?.city ||
-            geoData.address?.town ||
-            geoData.address?.village ||
-            geoData.address?.county ||
-            'GPS Location';
-          detectedCountry = geoData.address?.country || '';
-        } catch {}
-      }
-
-      setInputCity(detectedCity);
-      setInputCountry(detectedCountry);
-
-      if (navigator.onLine && !isFeaturePaused('live_prayer')) {
-        const today = new Date();
-        const url = `https://api.aladhan.com/v1/timings/${Math.floor(
-          today.getTime() / 1000
-        )}?latitude=${lat}&longitude=${lng}&method=${method}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!isFeaturePaused('live_prayer') && data.code === 200) {
-          setPrayerData(data.data);
-          setIsOfflineComputed(false);
-          onUpdateLocation(detectedCity, detectedCountry);
-          setGpsLoading(false);
-          return;
-        }
-      }
-
-      const calculated = calculateOfflinePrayerTimes(new Date(), lat, lng, undefined, method);
-      setPrayerData(calculated);
-      setIsOfflineComputed(true);
-      onUpdateLocation(detectedCity, detectedCountry);
-    } catch {
-      setErrorMsg(t.gpsError);
-    } finally {
-      setGpsLoading(false);
-    }
+          const response=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=10`,{signal:reverse.signal});
+          if(response.ok){const data=await response.json(); const address=data?.address;
+            const localName=[address?.city,address?.town,address?.village,address?.county].find(v=>typeof v==='string'&&v.trim().length>0);
+            if(localName)cityName=localName; if(typeof address?.country==='string')countryName=address.country;
+          }
+        } finally {clearTimeout(timer);}
+      } catch {}
+      if(request!==selectionVersion.current)return;
+      setInputCity(cityName);setInputCountry(countryName);setShowLocationForm(false);
+      setChoice({city:cityName,country:countryName,coords:{lat,lng,accuracy}});
+    } catch {if(request===selectionVersion.current)setErrorMsg(t.gpsError);}
+    finally {if(request===selectionVersion.current)setGpsLoading(false);}
   };
 
-  const handleCountrySelect = (code: string) => {
+  const handleCountrySelect=(code:string)=>{
     setSelectedCountryCode(code);
-    const cObj = WORLD_COUNTRIES.find((c) => c.code === code);
-    if (cObj) {
-      setInputCountry(cObj.name);
-      const cities = COUNTRY_CITIES[code] || [];
-      setCityList(cities);
-      if (cities.length > 0) {
-        setInputCity(cities[0]);
-        fetchPrayerTimes(cities[0], cObj.name);
-      }
-    }
+    const c=WORLD_COUNTRIES.find(v=>v.code===code);
+    setCityList(COUNTRY_CITIES[code]||[]);
+    if(c){setInputCountry(c.name);const city=(COUNTRY_CITIES[code]||[])[0];setInputCity(city||'');if(city)fetchPrayerTimes(city,c.name);}
   };
 
-  // Sync Android home-screen widget
-  useEffect(() => {
-    if (!prayerData?.timings) return;
-    const timings = prayerData.timings;
-    const prayerSummary = [
-      `الفجر ${timings.Fajr}`,
-      `الظهر ${timings.Dhuhr}`,
-      `العصر ${timings.Asr}`,
-      `المغرب ${timings.Maghrib}`,
-      `العشاء ${timings.Isha}`,
-    ].join('  •  ');
-    const d = new Date();
+  // Widget uses the same explicit dates and absolute instants as the in-app countdown.
+  useEffect(()=>{
+    if(!bundle)return;
+    const {place,today,tomorrow}=bundle;
     void syncWidgetData({
-      mode: 'ayah',
-      prayers: prayerSummary,
-      city: inputCity || city || 'الموقع الحالي',
-      country: inputCountry || country || '',
-      method,
-      timings: JSON.stringify({
-        Fajr: timings.Fajr,
-        Sunrise: timings.Sunrise,
-        Dhuhr: timings.Dhuhr,
-        Asr: timings.Asr,
-        Maghrib: timings.Maghrib,
-        Isha: timings.Isha,
-      }),
-      date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      city:place.city,country:place.country,method,school,zone:place.zone,
+      timings:JSON.stringify(today.details.timings),date:today.day,
+      prayerTomorrow:JSON.stringify(tomorrow?.details.timings || {}),tomorrowDate:tomorrow?.day || '',
+      prayerEvents:JSON.stringify(events),
+      prayerRequest:JSON.stringify({mode:place.mode,lat:place.coords.lat,lng:place.coords.lng,allowOnline:!onlinePrayerPaused}),
+      prayers:[`الفجر ${today.details.timings.Fajr}`,`الظهر ${today.details.timings.Dhuhr}`,`العصر ${today.details.timings.Asr}`,`المغرب ${today.details.timings.Maghrib}`,`العشاء ${today.details.timings.Isha}`].join('  •  '),
     });
-  }, [prayerData, inputCity, city, inputCountry, country, method]);
-
-  // Live countdown & ring progress calculation
-  useEffect(() => {
-    if (!prayerData?.timings) return;
-    const calculateNextPrayer = () => {
-      const timings = prayerData.timings;
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-
-      const parsed = prayerKeys
-        .map((k) => {
-          const val = timings[k as keyof PrayerTimings];
-          if (!val) return null;
-          const [h, m] = val.split(':').map(Number);
-          return { key: k, total: h * 60 + m, timeStr: val };
-        })
-        .filter(Boolean) as { key: string; total: number; timeStr: string }[];
-
-      let nextIdx = parsed.findIndex((p) => p.total > nowMin);
-      if (nextIdx === -1) nextIdx = 0;
-
-      const nextObj = parsed[nextIdx];
-      const prevObj = parsed[(nextIdx - 1 + parsed.length) % parsed.length];
-
-      setNextPrayerKey(nextObj.key);
-
-      let diff = nextObj.total - nowMin;
-      if (diff < 0) diff += 1440;
-
-      let span = nextObj.total - prevObj.total;
-      if (span <= 0) span += 1440;
-
-      const elapsed = Math.max(0, Math.min(span, span - diff));
-      setCountdownProgress(span > 0 ? elapsed / span : 0.4);
-
-      const hr = Math.floor(diff / 60);
-      const mn = diff % 60;
-      setCountdown(
-        isRtl
-          ? hr > 0
-            ? `بعد ${hr} س و ${mn} د`
-            : `بعد ${mn} دقيقة`
-          : hr > 0
-          ? `in ${hr}h ${mn}m`
-          : `in ${mn}m`
-      );
-    };
-
-    calculateNextPrayer();
-    checkPrayerTimesForAdhan(prayerData?.timings, inputCity, lang);
-    const interval = setInterval(() => {
-      calculateNextPrayer();
-      checkPrayerTimesForAdhan(prayerData?.timings, inputCity, lang);
-    }, 20000);
-    return () => clearInterval(interval);
-  }, [prayerData, inputCity, lang, isRtl]);
+  },[bundle,events,method,school,onlinePrayerPaused]);
 
   const ringRadius = 56;
   const ringCirc = 2 * Math.PI * ringRadius;
@@ -375,8 +226,8 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
       {activeTab === 'qibla' && (
         <QiblaCompass
           lang={lang}
-          city={inputCity}
-          country={inputCountry}
+          city={bundle?.place.city || choice.city}
+          country={bundle?.place.country || choice.country}
           userCoordinates={userCoords}
           onRefreshGps={handleGpsSearch}
         />
@@ -401,16 +252,17 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                     <div className="flex items-center gap-1.5">
                       <MapPin className="w-4 h-4 text-[var(--gold)] shrink-0" />
                       <h2 className="font-amiri text-xl font-bold text-[var(--gold2)] leading-none">
-                        {inputCity}
+                        {bundle?.place.city}
                       </h2>
-                      {inputCountry && (
-                        <span className="text-[0.7rem] text-[var(--text3)]">· {inputCountry}</span>
+                      {bundle?.place.country && (
+                        <span className="text-[0.7rem] text-[var(--text3)]">· {bundle.place.country}</span>
                       )}
                     </div>
                     <p className="text-[0.7rem] text-[var(--text2)] mt-1">
                       {prayerData.date?.hijri?.day} {prayerData.date?.hijri?.month?.ar}{' '}
                       {prayerData.date?.hijri?.year} · {prayerData.date?.readable}
                     </p>
+                    <p className="text-[0.68rem] text-[var(--text2)] mt-1"><span>{isRtl?'المنطقة الزمنية: ':'Time zone: '}</span><bdi data-testid="prayer-zone">{bundle?.place.zone}</bdi></p>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -484,10 +336,11 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                         {t.nextPrayer || 'الصلاة القادمة'}
                       </span>
                       <span className="font-amiri text-xl font-bold text-[var(--gold2)] leading-tight mt-0.5">
-                        {prayerNames[nextPrayerKey] || nextPrayerKey}
+                        {prayerNames[nextPrayerKey] || '--'}
+                        {nextIsTomorrow && <small className="block text-[.62rem] text-[var(--text2)]">{isRtl?'غداً':'Tomorrow'}</small>}
                       </span>
-                      <span className="text-lg font-extrabold text-[var(--text)] tabular-nums leading-tight mt-0.5" dir="ltr">
-                        {prayerData.timings[nextPrayerKey as keyof PrayerTimings]}
+                      <span data-testid="next-prayer-time" className="text-lg font-extrabold text-[var(--text)] tabular-nums leading-tight mt-0.5" dir="ltr">
+                        {upcoming?.next.time || '--:--'}
                       </span>
                     </div>
                   </div>
@@ -495,13 +348,13 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                   <div className="text-center sm:text-start space-y-2">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--green)]/15 border border-[var(--green2)]/35 text-[var(--green2)] text-xs font-bold">
                       <Clock className="w-3.5 h-3.5" />
-                      <span>{countdown}</span>
+                      <span data-testid="prayer-countdown">{countdown}</span>
                     </div>
                     <div className="flex items-center justify-center sm:justify-start gap-2 text-[0.68rem] text-[var(--text3)]">
-                      {isOfflineComputed ? (
+                      {nextSource !== 'online' ? (
                         <span className="inline-flex items-center gap-1 text-amber-400">
                           <Zap className="w-3 h-3" />
-                          {isRtl ? 'حساب فلكي محلي' : 'Astronomical Offline'}
+                          {nextSource==='cached' ? (isRtl?'مواقيت محفوظة لهذا اليوم':'Saved timetable for this day') : (isRtl?'تقدير فلكي محلي':'Local astronomical estimate')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[var(--green2)]">
@@ -596,6 +449,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                 <Search className="w-4 h-4 stroke-[2.5]" />
                 <span>{t.searchBtn}</span>
               </button>
+              {!prayerData && <button type="button" disabled={gpsLoading} onClick={handleGpsSearch} className="w-full bg-[var(--bg3)] rounded-xl border border-[var(--border2)] px-4 py-2 text-xs text-[var(--gold2)]">{t.useGps}</button>}
             </div>
           )}
 
@@ -607,7 +461,7 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
           )}
 
           {errorMsg && !loading && (
-            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-center text-xs">
+            <div role="alert" className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-center text-xs">
               {errorMsg}
             </div>
           )}
@@ -617,11 +471,11 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
             <div className="space-y-3">
               <div className="grid gap-2">
                 {prayerKeys.map((k) => {
-                  const isCurrent = k === nextPrayerKey;
-                  const timeVal = prayerData.timings[k as keyof PrayerTimings];
+                  const isCurrent = nextPrayerToday && k === nextPrayerKey;
+                  const timeVal = prayerData.timings[k];
                   return (
                     <div
-                      key={k}
+                      key={k} data-prayer={k}
                       className={`flex items-center justify-between px-4 py-3.5 rounded-[18px] border transition-all ${
                         isCurrent
                           ? 'bg-[var(--gold)]/12 border-[var(--gold)]/65 shadow-[0_6px_22px_-10px_rgba(212,175,55,0.4)]'
@@ -679,11 +533,8 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                 </span>
                 <select
                   value={method}
-                  onChange={(e) => {
-                    const newMethod = parseInt(e.target.value, 10);
-                    setMethod(newMethod);
-                    fetchPrayerTimes(inputCity, inputCountry, newMethod);
-                  }}
+                  aria-label={isRtl?'طريقة الحساب':'Calculation method'}
+                  onChange={e=>changePreferences(Number(e.target.value),school)}
                   className="w-full sm:w-auto bg-[var(--bg3)] border border-[var(--border2)] text-[var(--text)] px-3 py-1.5 rounded-xl outline-none focus:border-[var(--gold)] cursor-pointer text-xs"
                 >
                   {CALC_METHODS.map((m) => (
@@ -693,6 +544,13 @@ export const PrayerSection: React.FC<PrayerSectionProps> = ({
                   ))}
                 </select>
               </div>
+              <label className="bg-[var(--bg2)] border border-[var(--border2)] rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                <span>{isRtl?'المذهب لحساب العصر':'Asr calculation school'}</span>
+                <select value={school} onChange={e=>changePreferences(method, e.target.value==='1'?1:0)} className="bg-[var(--bg3)] border border-[var(--border2)] rounded-xl px-3 py-2">
+                  <option value={0}>{isRtl?'القياسي (الشافعي والمالكي والحنبلي)':'Standard (Shafi, Maliki, Hanbali)'}</option>
+                  <option value={1}>{isRtl?'الحنفي':'Hanafi'}</option>
+                </select>
+              </label>
             </div>
           )}
         </>

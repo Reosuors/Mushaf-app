@@ -1,3 +1,4 @@
+import { ClassicPageJump } from './ClassicPageJump';
 import React, { useState, useEffect } from 'react';
 import { SURAHS } from '../data/surahs';
 import { TRANSLATIONS } from '../data/translations';
@@ -10,7 +11,6 @@ import {
   toArabicDigits,
   juzFirstAyah,
   hizbFirstAyah,
-  pageFirstAyah,
 } from '../utils/quranText';
 import { getUIStrings } from '../utils/uiTranslations';
 import { hapticFeedback } from '../utils/haptics';
@@ -36,6 +36,7 @@ interface QuranSectionProps {
   lang: string;
   downloadedSurahs?: number[];
   onSelectSurah: (surahNumber: number, ayahNumber?: number) => void;
+  onSelectPage: (page:number)=>void;
   onOpenGlobalSearch: () => void;
   onOpenMemorizationTest: () => void;
   onOpenRepeatModal: (surahNumber?: number) => void;
@@ -47,6 +48,7 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
   lang,
   downloadedSurahs = [],
   onSelectSurah,
+  onSelectPage,
   onOpenGlobalSearch,
   onOpenMemorizationTest,
   onOpenRepeatModal,
@@ -60,7 +62,6 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'offline'>('all');
   const [listMode, setListMode] = useState<'surahs' | 'juz'>('surahs');
-  const [pageInput, setPageInput] = useState('');
   const [completedSurahs, setCompletedSurahs] = useState<number[]>([]);
 
   useEffect(() => {
@@ -292,37 +293,10 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
           </div>
 
           {!searchQuery && filterMode === 'all' && (
-            <form
-              className="flex items-center gap-1.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const p = parseInt(pageInput, 10);
-                if (p >= 1 && p <= 604) {
-                  const r = pageFirstAyah(p);
-                  hapticFeedback.navigation();
-                  onSelectSurah(r.surah, r.ayah);
-                  setPageInput('');
-                }
-              }}
-            >
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={604}
-                value={pageInput}
-                onChange={(e) => setPageInput(e.target.value)}
-                placeholder={isRtl ? 'صفحة ١–٦٠٤' : 'Page 1–604'}
-                aria-label="رقم الصفحة"
-                className="w-24 sm:w-28 bg-[var(--bg2)] border border-[var(--border2)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--text3)] focus:outline-none focus:border-[var(--gold)]"
-              />
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-xl bg-[var(--bg2)] border border-[var(--gold)]/35 hover:border-[var(--gold)] text-xs font-bold text-[var(--gold2)] cursor-pointer transition-colors"
-              >
-                {isRtl ? 'انتقال' : 'Go'}
-              </button>
-            </form>
+            <ClassicPageJump lang={lang} onGo={page=>{
+              hapticFeedback.navigation();
+              onSelectPage(page);
+            }} />
           )}
         </div>
       </div>

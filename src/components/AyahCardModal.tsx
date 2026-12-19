@@ -1,4 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { ayahCardImage } from '../utils/ayahCardImage';
+import '../quranTypography.css';
 import { 
   Image as ImageIcon, 
   Download, 
@@ -13,6 +16,16 @@ import {
 } from 'lucide-react';
 import { AyahCardData, QuranFontId } from '../types';
 import { QURAN_FONTS } from '../data/designStyles';
+
+const AndroidCard = registerPlugin<{
+  save(options: { png: string; name: string }): Promise<{ cancelled?: boolean }>;
+  share(options: { png: string; name: string; title: string }): Promise<void>;
+}>('AyahCard');
+
+const CARD_FONTS: Record<QuranFontId, string> = {
+  amiri_quran: 'Mushaf Amiri Quran', scheherazade: 'Mushaf Scheherazade', noto_naskh: 'Mushaf Noto Naskh',
+  reem_kufi: 'Mushaf Reem Kufi', amiri: 'Mushaf Amiri',
+};
 
 interface AyahCardModalProps {
   isOpen: boolean;
@@ -100,14 +113,34 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
   const [includeTranslation, setIncludeTranslation] = useState<boolean>(true);
   const [includeBadge, setIncludeBadge] = useState<boolean>(true);
   const [copiedText, setCopiedText] = useState<boolean>(false);
-  const [isExporting, setIsExporting] = useState<boolean>(false);
-
+  const [isExporting, setIsExporting] = useState(false);
+  const [textSize, setTextSize] = useState(44);
+  const [status, setStatus] = useState('');
+  const [cardImage, setCardImage] = useState<{ key: string; url: string; file: File } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-
-  if (!isOpen || !data) return null;
-
   const currentTheme = CARD_THEMES.find((t) => t.id === selectedThemeId) || CARD_THEMES[0];
   const currentFont = QURAN_FONTS.find((f) => f.id === selectedFontId) || QURAN_FONTS[0];
+  const badge = data ? (isRtl ? `سورة ${data.surahNameAr} • آية ${data.ayahNumber}` : `Surah ${data.surahNameAr} • Ayah ${data.ayahNumber}`) : '';
+  const name = data ? `Ayah-${data.surahNumber}-${data.ayahNumber}.png` : '';
+  const family = CARD_FONTS[currentFont.id];
+  const translation = includeTranslation && data?.translationText ? data.translationText : undefined;
+  const key = JSON.stringify([data?.ayahText, name, badge, translation, currentTheme.id, family, textSize, includeBadge]);
+  const currentImage = cardImage?.key === key ? cardImage : null;
+  useEffect(() => {
+    if (!isOpen || !data) return;
+    let active = true;
+    let url: string | undefined;
+    setStatus('');
+    void ayahCardImage({ verse: data.ayahText, rtl: isRtl, translation, badge: includeBadge ? badge : undefined,
+      header: '﷽', footer: 'روح المصحف الشريف', family, size: textSize, theme: currentTheme }).then(blob => {
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        setCardImage({ key, url, file: new File([blob], name, { type: 'image/png' }) });
+      }).catch(() => { if (active) setStatus(isRtl ? 'تعذّر إنشاء البطاقة. جرّب خطاً آخر.' : 'Could not prepare the card. Try another font.'); });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); setCardImage(old => old?.key === key ? null : old); };
+  }, [key, isOpen]);
+
+  if (!isOpen || !data) return null;
 
   const handleCopyText = () => {
     const fullText = `﴿ ${data.ayahText} ﴾ [سورة ${data.surahNameAr}: ${data.ayahNumber}]${
@@ -118,146 +151,37 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
     setTimeout(() => setCopiedText(false), 2000);
   };
 
-  const handleDownloadImage = async () => {
+  async function imageAction(share: boolean) {
+    if (!currentImage || isExporting) return;
     setIsExporting(true);
+    setStatus('');
     try {
-      // High-resolution Canvas rendering
-      const width = 1080;
-      const height = 1080;
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-
-      if (ctx) {
-        // Draw background gradient
-        const grad = ctx.createLinearGradient(0, 0, width, height);
-        grad.addColorStop(0, currentTheme.canvasBg[0]);
-        grad.addColorStop(0.5, currentTheme.canvasBg[1]);
-        grad.addColorStop(1, currentTheme.canvasBg[2]);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
-
-        // Draw ornamental borders
-        ctx.strokeStyle = currentTheme.goldColor;
-        ctx.lineWidth = 4;
-        ctx.strokeRect(40, 40, width - 80, height - 80);
-
-        ctx.strokeStyle = currentTheme.borderColor;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(55, 55, width - 110, height - 110);
-
-        // Corner decorative accents
-        const cornerSize = 25;
-        const corners = [
-          [40, 40],
-          [width - 40, 40],
-          [40, height - 40],
-          [width - 40, height - 40],
-        ];
-        ctx.fillStyle = currentTheme.goldColor;
-        corners.forEach(([cx, cy]) => {
-          ctx.beginPath();
-          ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-          ctx.fill();
+      if (Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('AyahCard')) {
+        const png = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => { const encoded = typeof reader.result === 'string' ? reader.result.split(',', 2)[1] : undefined; if (encoded?.startsWith('iVBORw0KGgo')) resolve(encoded); else reject(new Error('Invalid PNG')); };
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(currentImage.file);
         });
-
-        // Top App Header
-        ctx.fillStyle = currentTheme.goldColor;
-        ctx.font = 'bold 26px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('﷽', width / 2, 120);
-
-        // Surah Badge
-        if (includeBadge) {
-          ctx.fillStyle = currentTheme.goldColor;
-          ctx.font = 'bold 28px sans-serif';
-          ctx.fillText(`سورة ${data.surahNameAr} • آية ${data.ayahNumber}`, width / 2, 190);
-        }
-
-        // Quran Ayah Text
-        ctx.fillStyle = currentTheme.textColor;
-        ctx.font = `bold 44px 'Amiri Quran', 'Amiri', serif`;
-        ctx.direction = 'rtl';
-        ctx.textAlign = 'center';
-
-        // Word wrap helper for canvas
-        const wrapText = (text: string, x: number, y: number, maxWidth: number, lineHeight: number) => {
-          const words = text.split(' ');
-          let line = '';
-          let currentY = y;
-
-          for (let n = 0; n < words.length; n++) {
-            const testLine = line + words[n] + ' ';
-            const metrics = ctx.measureText(testLine);
-            const testWidth = metrics.width;
-            if (testWidth > maxWidth && n > 0) {
-              ctx.fillText(line, x, currentY);
-              line = words[n] + ' ';
-              currentY += lineHeight;
-            } else {
-              line = testLine;
-            }
-          }
-          ctx.fillText(line, x, currentY);
-          return currentY + lineHeight;
-        };
-
-        const ayahWithBrackets = `﴿ ${data.ayahText} ﴾`;
-        const nextY = wrapText(ayahWithBrackets, width / 2, 320, width - 180, 80);
-
-        // Translation Text if included
-        if (includeTranslation && data.translationText) {
-          ctx.fillStyle = currentTheme.goldColor;
-          ctx.font = `italic 26px sans-serif`;
-          ctx.direction = 'ltr';
-          ctx.textAlign = 'center';
-          wrapText(`"${data.translationText}"`, width / 2, Math.max(nextY + 30, 680), width - 220, 45);
-        }
-
-        // Bottom Footer Watermark
-        ctx.fillStyle = currentTheme.goldColor;
-        ctx.font = '22px sans-serif';
-        ctx.direction = 'rtl';
-        ctx.textAlign = 'center';
-        ctx.fillText('تطبيق روح المصحف الشريف', width / 2, height - 75);
-
-        // Export as PNG Download
+        if (share) await AndroidCard.share({ png, name, title: badge });
+        else if (!(await AndroidCard.save({ png, name })).cancelled) setStatus(isRtl ? 'حُفظت الصورة.' : 'Image saved.');
+      } else if (share && navigator.canShare?.({ files: [currentImage.file] })) {
+        await navigator.share({ files: [currentImage.file], title: badge });
+      } else {
         const link = document.createElement('a');
-        link.download = `Ayah-${data.surahNumber}-${data.ayahNumber}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
+        link.download = name; link.href = currentImage.url;
+        document.body.append(link); link.click(); link.remove();
+        setStatus(share ? (isRtl ? 'نُزّلت الصورة لتشاركها.' : 'The PNG was downloaded so you can share it.') : (isRtl ? 'بدأ تنزيل الصورة.' : 'Image download started.'));
       }
     } catch (e) {
-      console.error('Image export failed', e);
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handleShare = async () => {
-    const shareText = `﴿ ${data.ayahText} ﴾\n[سورة ${data.surahNameAr}: ${data.ayahNumber}]\n${
-      includeTranslation && data.translationText ? `\n"${data.translationText}"\n` : ''
-    }\nتطبيق روح المصحف الشريف`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `سورة ${data.surahNameAr} - آية ${data.ayahNumber}`,
-          text: shareText,
-        });
-      } catch (e) {
-        // User dismissed
-      }
-    } else {
-      handleCopyText();
-    }
-  };
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setStatus(isRtl ? 'تعذّر حفظ الصورة أو مشاركتها.' : 'Could not save or share the image.');
+    } finally { setIsExporting(false); }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
       <div 
-        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col bg-[var(--bg)] border border-[var(--border2)] rounded-3xl shadow-2xl overflow-hidden text-[var(--text)]"
+        role="dialog" aria-modal="true" aria-label={isRtl ? 'تصميم ومشاركة بطاقة الآية' : 'Ayah Card Studio & Share'} className="relative w-full max-w-3xl max-h-[92vh] flex flex-col bg-[var(--bg)] border border-[var(--border2)] rounded-3xl shadow-2xl overflow-hidden text-[var(--text)]"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
         {/* Header */}
@@ -278,6 +202,7 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
 
           <button
             onClick={onClose}
+            aria-label={isRtl ? 'إغلاق' : 'Close'}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text2)] hover:text-[var(--text)] hover:bg-[var(--bg3)] transition-all cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -323,7 +248,8 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
               <div 
                 className="font-quran leading-loose text-lg sm:text-2xl dir-rtl select-text mb-6"
                 style={{ 
-                  fontFamily: currentFont.fontFamily,
+                  fontFamily: `"${family}", ${currentFont.fontFamily}`,
+                  fontSize: `calc(clamp(1.125rem, 4vw, 1.5rem) * ${textSize / 44})`,
                   color: currentTheme.textColor
                 }}
               >
@@ -405,6 +331,16 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
               </div>
             </div>
 
+            <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--gold2)]">
+              <span>{isRtl ? 'حجم نص الآية' : 'Verse text size'}</span>
+              <select value={textSize} onChange={event => setTextSize(Number(event.currentTarget.value))}
+                className="min-h-9 rounded-xl border border-[var(--border2)] bg-[var(--bg)] px-2 text-[var(--text)]">
+                <option value={36}>{isRtl ? 'صغير' : 'Small'}</option>
+                <option value={44}>{isRtl ? 'متوسط' : 'Medium'}</option>
+                <option value={52}>{isRtl ? 'كبير' : 'Large'}</option>
+              </select>
+            </label>
+
             {/* Toggle Switches */}
             <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border2)]/50 text-xs">
               <label className="flex items-center gap-2 cursor-pointer text-[var(--text)]">
@@ -430,6 +366,8 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
           </div>
         </div>
 
+        {status && <p role="status" className="px-6 pt-2 text-xs text-[var(--text2)]">{status}</p>}
+
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--border2)] bg-[var(--bg2)]/80">
           <button
@@ -442,16 +380,17 @@ export const AyahCardModal: React.FC<AyahCardModalProps> = ({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={handleShare}
+              onClick={() => void imageAction(true)}
+              disabled={!currentImage || isExporting}
               className="px-4 py-2.5 rounded-xl bg-[var(--bg3)] border border-[var(--border2)] hover:border-[var(--gold)] text-xs font-bold text-[var(--gold2)] flex items-center gap-2 cursor-pointer transition-all active:scale-95"
             >
               <Share2 className="w-4 h-4" />
-              <span>{isRtl ? 'مشاركة' : 'Share'}</span>
+              <span>{isRtl ? 'مشاركة الصورة' : 'Share image'}</span>
             </button>
 
             <button
-              onClick={handleDownloadImage}
-              disabled={isExporting}
+              onClick={() => void imageAction(false)}
+              disabled={!currentImage || isExporting}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[var(--gold)] to-amber-500 text-black font-bold text-xs flex items-center gap-2 hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-lg disabled:opacity-50"
             >
               <Download className="w-4 h-4" />

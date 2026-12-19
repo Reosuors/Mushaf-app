@@ -11,6 +11,12 @@ interface WidgetBridgePlugin {
     city?: string;
     country?: string;
     method?: number;
+    school?: 0 | 1;
+    zone?: string;
+    prayerTomorrow?: string;
+    tomorrowDate?: string;
+    prayerEvents?: string;
+    prayerRequest?: string;
     timings?: string; // JSON {Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha} "HH:mm"
     date?: string; // YYYY-MM-DD the timings belong to
     accent?: string; // widget accent colour, e.g. "#D4AF37"

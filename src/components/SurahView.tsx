@@ -1,3 +1,4 @@
+import { ClassicReaderLink } from './ClassicReaderLink';
 import React, { useState, useEffect, useRef } from 'react';
 import { SURAHS } from '../data/surahs';
 import { Reciter, AyahData, QuranFontId, AyahCardData } from '../types';
@@ -449,6 +450,8 @@ export const SurahView: React.FC<SurahViewProps> = ({
         }
       />
 
+      {!focusMode&&<ClassicReaderLink route={{kind:'surah',surah:surahNumber}} rtl={isRtl} label={isRtl?'مشاركة رابط السورة':'Share surah link'} className="rounded-xl border border-[var(--border2)] bg-[var(--bg2)] px-3 py-1.5 text-xs text-[var(--gold2)]" />}
+
       {/* Collapsible Reciter, Audio & Typography Controls Tray */}
       {showControls && !focusMode && (
         <div className="bg-[var(--bg2)] border border-[var(--border2)] rounded-[22px] p-4 sm:p-5 space-y-4 shadow-md animate-fade-in">
@@ -724,6 +727,9 @@ export const SurahView: React.FC<SurahViewProps> = ({
                     >
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
+                    <ClassicReaderLink route={{kind:'verse',surah:surahNumber,ayah:ayah.numberInSurah}} rtl={isRtl}
+                      label={isRtl?'مشاركة رابط الآية':'Share verse link'} iconOnly
+                      className="flex w-8 h-8 rounded-xl bg-[var(--bg3)] text-[var(--text3)] hover:text-[var(--gold2)] items-center justify-center transition-all cursor-pointer" />
                   </div>
                 </div>
 

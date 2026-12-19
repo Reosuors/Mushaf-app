@@ -1,0 +1,13 @@
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from datetime import datetime
+from playwright.sync_api import expect,sync_playwright
+class Quiet(SimpleHTTPRequestHandler):
+ def log_message(self,*args): pass
+root=Path(__file__).resolve().parents[2];srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=root/'dist'));Thread(target=srv.serve_forever,daemon=True).start();url=f'http://localhost:{srv.server_port}/'
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);c=b.new_context(viewport={'width':430,'height':850},locale='en-GB',timezone_id='America/Los_Angeles',is_mobile=True,has_touch=True,service_workers='block',geolocation={'latitude':27.7172,'longitude':85.324,'accuracy':25},permissions=['geolocation']);p=c.new_page();p.set_default_timeout(8000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.clock.set_fixed_time(datetime.fromisoformat('2026-07-01T22:59:00+00:00'))
+ p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort());p.add_init_script('''localStorage.setItem('mushaf_lang','en');if(!localStorage.getItem('mushaf_prayer_location_v3'))localStorage.setItem('mushaf_prayer_location_v3',JSON.stringify({city:'London',country:'United Kingdom'}));''');p.goto(url);p.get_by_role('button',name='Prayer',exact=True).click();zone=p.get_by_test_id('prayer-zone');expect(zone).to_have_text('Europe/London');expect(p.get_by_text('Tomorrow',exact=True)).to_be_visible()
+ asr=p.locator('[data-prayer="Asr"] > [dir="ltr"]');expect(asr).to_be_visible();standard=asr.inner_text();school=p.get_by_role('combobox',name='Asr calculation school');school.select_option('1');expect(asr).not_to_have_text(standard);assert asr.inner_text()>standard;expect(p.get_by_text('Local astronomical estimate')).to_be_visible();p.get_by_role('combobox',name='Calculation method').select_option('3');expect(zone).to_have_text('Europe/London');expect(p.get_by_role('combobox',name='Calculation method')).to_have_value('3');p.evaluate('window.scrollTo(0,0)');p.locator('main').evaluate('e=>e.scrollTo(0,0)');p.wait_for_timeout(240);p.screenshot(path='/downloads/Mushaf-default-prayer.png');p.reload();p.get_by_role('button',name='Prayer',exact=True).click();expect(school).to_have_value('1');expect(p.get_by_role('combobox',name='Calculation method')).to_have_value('3');p.get_by_role('button',name='Use GPS',exact=True).click();expect(zone).to_have_text('Asia/Kathmandu');assert not errors,errors;print('Default browser: selected London over LA device time, after-Isha next day, Hanafi Asr, calculation method and school persist, simulated GPS Kathmandu timezone')

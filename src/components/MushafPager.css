@@ -49,3 +49,29 @@
 .mp-bookmark{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:0 7px;border-radius:7px;border:1px solid var(--secondary-rule);color:var(--rule);font-weight:800;cursor:pointer}.mp-bookmark[aria-pressed=true]{background:var(--cartouche);color:var(--cartouche-ink)}
 .mp-swatch{display:grid;place-items:center;min-width:48px;height:56px;padding:4px;border:3px double var(--rule);border-radius:3px 9px;color:var(--rule);font:1.4rem Amiri,serif;box-shadow:2px 2px 0 var(--paper-edge)}
 @media(max-width:360px){.mp-toolbar button{padding:0 5px}.mp-toolbar{gap:3px}.mp-toolbar button svg{width:13px}.mp-jump input{width:62px}.mp-text-size button{min-width:31px}.mp-page-nav span{font-size:.57rem;max-width:62px}}
+
+.mp-edition-tools{display:flex;justify-content:space-between;align-items:center;gap:.35rem;flex-wrap:wrap;font-size:.73rem;color:var(--text2)}
+.mp-edition-tools button{min-height:34px;border:1px solid var(--border2);border-radius:.55rem;padding:.1rem .5rem;background:var(--bg2);color:var(--gold2);font-weight:700}
+.mp-edition-tools p{flex-basis:100%;color:var(--gold2);margin:.1rem 0}
+.mp-art-scroller{width:100%;min-width:0;max-height:var(--mp-height);--mp-fit-width:min(100%,calc(var(--mp-height) * var(--mp-aspect)));overflow:clip;direction:rtl}
+.mp-art-scroller[data-zoomed=true]{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom;scrollbar-width:thin}
+.mp-book-printed{width:calc(var(--mp-fit-width) * var(--mp-zoom));margin-inline:auto;border:1px solid var(--rule);box-shadow:none;border-radius:4px 8px 8px 4px;background-color:white}
+.mp-art-scroller[data-zoomed=true] .mp-book-printed{touch-action:pan-x pan-y pinch-zoom}
+.mp-printed-folio{aspect-ratio:var(--mp-aspect);position:relative;margin:0;overflow:hidden;border-radius:inherit;background:#fff}
+.mp-plate-img,.mp-plate-overlay{position:absolute;width:100%;height:100%;display:block;inset:0}
+.mp-plate-img{object-fit:fill;pointer-events:none;user-select:none}
+.mp-plate-overlay{pointer-events:none}
+.mp-plate-hit{fill:transparent;cursor:pointer;pointer-events:fill}
+.mp-plate-hit:focus-visible,.mp-plate-active{fill:#d4af373e;stroke:#9a741a;stroke-width:.8px;outline:none}
+.mp-art-scroller:not([data-zoomed=true]) .mp-plate-hit:hover{fill:#d4af3733}
+/* Keep the whole publisher plate, including its paper margin. On a short
+   landscape screen put the reader controls beside the plate rather than
+   reserving four rows above it. */
+.mushaf-pager[data-printed=true] { padding-bottom:.55rem; gap:.4rem; }
+@media (orientation:landscape) and (max-height:520px) and (min-width:530px) {
+  .mushaf-pager[data-printed=true] { grid-template-columns:minmax(230px, .95fr) minmax(0, 1.05fr); grid-auto-rows:max-content; align-items:start; column-gap:.75rem; }
+  .mushaf-pager[data-printed=true] > :not(.mp-art-scroller) { grid-column:1; }
+  .mushaf-pager[data-printed=true] > .mp-art-scroller { grid-column:2; grid-row:1/span 6; align-self:start; }
+  .mushaf-pager[data-printed=true] .mp-toolbar,.mushaf-pager[data-printed=true] .mp-location { flex-wrap:wrap; }
+  .mushaf-pager[data-printed=true] .mp-toolbar button,.mushaf-pager[data-printed=true] .mp-location button,.mushaf-pager[data-printed=true] .mp-page-nav button { min-height:37px; }
+}

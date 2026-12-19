@@ -1,4 +1,5 @@
-import { PrayerTimings } from '../types';
+import {showPrayerVisual} from './notificationAudio';
+import type { TimedPrayer } from './prayerClock';
 import { AdhanSoundType, playAdhanSound } from './adhanAudio';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -98,47 +99,21 @@ const PRAYER_NAMES_EN: Record<string, string> = {
 };
 
 /**
- * Checks if the current local time matches any prayer time and triggers adhan + notification
+ * Checks if the selected location’s absolute prayer instant has just occurred and triggers adhan + notification
  */
 export function checkPrayerTimesForAdhan(
-  timings: PrayerTimings | undefined,
-  cityName: string = 'Mecca',
-  lang: string = 'ar'
+  events: readonly TimedPrayer[],
+  cityName: string,
+  lang: string = 'ar',
+  epoch: number = Date.now(),
 ): void {
-  if (!timings) return;
   const settings = loadAdhanSettings();
   if (!settings.enabled) return;
-
-  const now = new Date();
-  const curHour = String(now.getHours()).padStart(2, '0');
-  const curMin = String(now.getMinutes()).padStart(2, '0');
-  const curTimeStr = `${curHour}:${curMin}`;
-
-  const todayDateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-
-  const prayerKeys = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;
-
-  for (const pKey of prayerKeys) {
-    // Check if this prayer is enabled
-    if (!settings.prayers[pKey]) continue;
-
-    const prayerTime = timings[pKey];
-    if (!prayerTime) continue;
-
-    // Normalizing "HH:mm" (some APIs return "HH:mm (EST)")
-    const cleanPrayerTime = prayerTime.trim().slice(0, 5);
-
-    if (cleanPrayerTime === curTimeStr) {
-      // Check if already notified for this prayer today
-      const lastNotified = localStorage.getItem(LAST_NOTIFIED_KEY);
-      const notifyToken = `${todayDateKey}_${pKey}_${cleanPrayerTime}`;
-
-      if (lastNotified === notifyToken) {
-        continue; // Already triggered
-      }
-
-      // Mark as notified
-      localStorage.setItem(LAST_NOTIFIED_KEY, notifyToken);
+  for (const {key:pKey,at,time:cleanPrayerTime} of events) {
+    if (!settings.prayers[pKey] || epoch<at || epoch>=at+60_000) continue;
+    const notifyToken = `${pKey}_${at}`;
+    if(localStorage.getItem(LAST_NOTIFIED_KEY)===notifyToken) continue;
+    localStorage.setItem(LAST_NOTIFIED_KEY,notifyToken);
 
       const nameAr = PRAYER_NAMES_AR[pKey] || pKey;
       const nameEn = PRAYER_NAMES_EN[pKey] || pKey;
@@ -154,16 +129,12 @@ export function checkPrayerTimesForAdhan(
 
       // 1. Send a native Android notification in APK, or a browser notification on web.
       if (Capacitor.isNativePlatform()) {
-        void LocalNotifications.schedule({
-          notifications: [
-            {
+        void showPrayerVisual({
               id: Math.floor(Date.now() / 1000),
               title,
               body,
               schedule: { at: new Date(Date.now() + 1000) },
               extra: { prayerKey: pKey },
-            },
-          ],
         }).catch((e) => console.warn('Native notification send failed:', e));
       } else if ('Notification' in window && Notification.permission === 'granted') {
         try {
@@ -171,7 +142,7 @@ export function checkPrayerTimesForAdhan(
             body,
             icon: '/icon.png',
             tag: `adhan-${pKey}`,
-            silent: settings.soundType !== 'silent',
+            silent: true,
           });
         } catch (e) {
           console.warn('Notification send failed:', e);
@@ -192,6 +163,5 @@ export function checkPrayerTimesForAdhan(
       };
 
       window.dispatchEvent(new CustomEvent('adhan_triggered', { detail }));
-    }
   }
 }

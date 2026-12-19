@@ -26,6 +26,9 @@ function swPrecache(): Plugin {
         fs.writeFileSync(txt + '.gz', zlib.gzipSync(fs.readFileSync(txt), { level: 9 }));
         files.add('/quran/quran-uthmani.txt.gz');
       }
+      const fonts = path.join(outDir, 'fonts', 'quran');
+      if (fs.existsSync(fonts)) for (const name of fs.readdirSync(fonts)) if (name.endsWith('.ttf')) files.add('/fonts/quran/' + name);
+      // Page images are cached on demand. Cold offline pages use the matching bundled text.
       const swPath = path.join(outDir, 'sw.js');
       const src = fs.readFileSync(swPath, 'utf8');
       const version = Date.now().toString(36);

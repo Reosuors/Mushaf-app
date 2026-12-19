@@ -7,10 +7,10 @@ export type PageVerse = PageReference & { text: string };
 export type PageSurah = { surah: number; basmala: string; verses: PageVerse[] };
 export type MushafPage = { number: number; start: PageReference; juz: number; groups: PageSurah[] };
 
-export function collectMushafPage(quran: readonly (readonly string[])[], number: number): MushafPage {
+export function collectMushafPage(quran: readonly (readonly string[])[], number: number, starts: readonly (readonly number[])[]=PAGE_STARTS): MushafPage {
   if (!Number.isInteger(number) || number < 1 || number > MUSHAF_PAGE_COUNT) throw new RangeError('Invalid Mushaf page');
-  const [firstSurah, firstAyah] = PAGE_STARTS[number - 1];
-  const [endSurah, endAyah] = PAGE_STARTS[number];
+  const [firstSurah, firstAyah] = starts[number - 1];
+  const [endSurah, endAyah] = starts[number];
   const groups: PageSurah[] = [];
   for (let s = firstSurah; s <= Math.min(endSurah, quran.length); s++) {
     const source = quran[s - 1] || [];
@@ -32,6 +32,6 @@ export function collectMushafPage(quran: readonly (readonly string[])[], number:
   return { number, start: { surah: firstSurah, ayah: firstAyah }, juz: getJuz(firstSurah, firstAyah), groups };
 }
 
-export async function getMushafPage(number: number) {
-  return collectMushafPage(await loadQuran(), number);
+export async function getMushafPage(number: number, starts?: readonly (readonly number[])[]) {
+  return collectMushafPage(await loadQuran(), number, starts);
 }

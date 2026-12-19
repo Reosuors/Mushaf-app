@@ -1,0 +1,16 @@
+/* Local OFL faces, bundled for web/PWA and native builds. See public/fonts/quran/. */
+@font-face { font-family: 'Mushaf Amiri Quran'; src: url('/fonts/quran/amiriquran.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: block; }
+@font-face { font-family: 'Mushaf Scheherazade'; src: url('/fonts/quran/scheherazadenew.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: block; }
+@font-face { font-family: 'Mushaf Noto Naskh'; src: url('/fonts/quran/notonaskharabic.ttf') format('truetype'); font-style: normal; font-weight: 400 700; font-display: block; }
+@font-face { font-family: 'Mushaf Amiri'; src: url('/fonts/quran/amiri.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: block; }
+@font-face { font-family: 'Mushaf Reem Kufi'; src: url('/fonts/quran/reemkufi.ttf') format('truetype'); font-style: normal; font-weight: 400 700; font-display: block; }
+:root { --quran-default-font: 'Mushaf Amiri Quran', 'Mushaf Scheherazade', 'Mushaf Noto Naskh', serif; }
+.quran-script {
+  font-synthesis: none;
+  font-feature-settings: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-rendering: optimizeLegibility;
+}

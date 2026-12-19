@@ -1,0 +1,16 @@
+Unmodified upstream TrueType faces from Google Fonts' upstream distribution repository:
+https://github.com/google/fonts/tree/main/ofl/amiriquran
+https://github.com/google/fonts/tree/main/ofl/amiri
+https://github.com/google/fonts/tree/main/ofl/scheherazadenew
+https://github.com/google/fonts/tree/main/ofl/notonaskharabic
+https://github.com/google/fonts/tree/main/ofl/reemkufi
+Each face's SIL Open Font License and copyright notice are shipped beside it.
+
+Tanzil documents the Uthmani Unicode edition and lists SIL Scheherazade among Quranic fonts:
+https://tanzil.net/docs/quranic_fonts
+https://tanzil.net/docs/uthmani
+SIL describes the Scheherazade New OpenType font features:
+https://software.sil.org/scheherazade/features/
+The app does not modify Quran text for these fonts. Reem Kufi remains selectable. For any
+verse or page that uses one of the 21 stop signs or marks absent in that face, the app
+uses a complete face for the run instead of mixing individual detached glyphs.

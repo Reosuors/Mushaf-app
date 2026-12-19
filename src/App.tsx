@@ -1,3 +1,4 @@
+import { INDEX, PRACTICE, pageForVerse, pageStart, readerHash, readReaderHash, validVerse, type Edition, type ReaderRoute, type VerseRef } from './utils/readerRoutes';
 import { loadMushafDesign, type MushafDesignId } from './data/mushafDesigns';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Section, Reciter, RepeatSession, TafsirState, DesignStyleId, QuranFontId, AyahCardData } from './types';
@@ -96,18 +97,45 @@ export const App: React.FC = () => {
   const [isReportOpen, setIsReportOpen] = useState(false);
 
   // 2. Navigation State
-  const [currentSection, setCurrentSection] = useState<Section>('quran');
-  const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
-  const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | undefined>(undefined);
-  const [isMemTestOpen, setIsMemTestOpen] = useState(false);
-  const [readerMode, setReaderMode] = useState<'verse' | 'pages'>(() => {
-    const saved = localStorage.getItem('mushaf_reader_view');
-    return saved === 'continuous' || saved === 'pages' ? 'pages' : 'verse';
-  });
+  const [navigation,setNavigation]=useState(()=>({...readReaderHash(window.location.hash),entry:0,anchor:undefined as VerseRef|undefined}));
+  const {route,invalid,entry,anchor}=navigation;
+  const lastHash=useRef(window.location.hash);
+  const prefersPages=useRef(['continuous','pages'].includes(localStorage.getItem('mushaf_reader_view')||''));
+  const currentPage=route.kind==='page'?route:undefined;
+  const readingRef=currentPage?pageStart(currentPage):undefined;
+  const currentSection=route.kind==='section'?route.section:'quran';
+  const selectedSurahNumber=route.kind==='verse'||route.kind==='surah'?route.surah:anchor?.surah??readingRef?.surah??null;
+  const selectedAyahNumber=route.kind==='verse'?route.ayah:anchor?.ayah??readingRef?.ayah;
+  const isMemTestOpen=route.kind==='memorization';
+  function navigate(next:ReaderRoute,nextAnchor?:VerseRef,fromPager=false){
+    const hash=readerHash(next);
+    if(lastHash.current===hash&&!invalid){if(nextAnchor)setNavigation(prev=>({...prev,anchor:nextAnchor}));return;}
+    window.history.pushState({...window.history.state,classicReaderAnchor:nextAnchor},'',`${window.location.pathname}${window.location.search}${hash}`);
+    lastHash.current=hash;
+    setNavigation(prev=>({route:next,invalid:false,entry:prev.entry+(fromPager?0:1),anchor:nextAnchor}));
+    if(!fromPager)document.querySelector('main')?.scrollTo(0,0);
+  }
+  const goIndex=()=>navigate(INDEX);
+  const selectSection=(section:Section)=>navigate({kind:'section',section});
+  const edition=():Edition=>localStorage.getItem('mushaf_classic_page_edition')==='flow'?'flow':'madinah-1441';
+  const rememberMode=(pages:boolean)=>{prefersPages.current=pages;localStorage.setItem('mushaf_reader_view',pages?'pages':'verse');};
+  const openVerses=(surah:number,ayah?:number)=>{if(validVerse(surah,ayah??1))navigate(ayah?{kind:'verse',surah,ayah}:{kind:'surah',surah});};
+  const openPages=(surah:number,ayah:number)=>{if(validVerse(surah,ayah))navigate(pageForVerse(surah,ayah,edition()),{surah,ayah});};
+  const openFromIndex=(surah:number,ayah?:number)=>prefersPages.current?openPages(surah,ayah??1):openVerses(surah,ayah);
+  useEffect(()=>{
+    const sync=()=>{
+      const hash=window.location.hash;if(lastHash.current===hash)return;lastHash.current=hash;
+      const result=readReaderHash(hash), saved=window.history.state?.classicReaderAnchor as VerseRef|undefined, next=result.route;
+      const matched=next.kind==='page' && saved && validVerse(saved.surah,saved.ayah) && pageForVerse(saved.surah,saved.ayah,next.edition).page===next.page;
+      setNavigation(prev=>({...result,entry:prev.entry+1,anchor:matched?saved:undefined}));
+      document.querySelector('main')?.scrollTo(0,0);
+    };
+    window.addEventListener('popstate',sync);window.addEventListener('hashchange',sync);
+    return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync);};
+  },[]);
   const [mushafDesign, setMushafDesign] = useState<MushafDesignId>(loadMushafDesign);
   const [themeEntry, setThemeEntry] = useState<'designs' | 'mushaf'>('designs');
   const showMushafDesigns = () => { setThemeEntry('mushaf'); setIsThemeModalOpen(true); };
-  useEffect(() => { localStorage.setItem('mushaf_reader_view', readerMode); }, [readerMode]);
   useEffect(() => { localStorage.setItem('mushaf_page_design', mushafDesign); }, [mushafDesign]);
 
 
@@ -188,12 +216,9 @@ export const App: React.FC = () => {
     let off: () => void = () => {};
     listenForWidgetLaunch((t) => {
       if (t.surah) {
-        setCurrentSection('quran');
-        setSelectedSurahNumber(t.surah);
-        setSelectedAyahNumber(t.ayah);
+        openVerses(t.surah,t.ayah);
       } else if (t.section === 'prayer') {
-        setSelectedSurahNumber(null);
-        setCurrentSection('prayer');
+        selectSection('prayer');
       }
     }).then((f) => (off = f));
     return () => off();
@@ -618,7 +643,7 @@ export const App: React.FC = () => {
     });
   };
 
-  const isMushafPageOpen = !isMemTestOpen && selectedSurahNumber !== null && readerMode === 'pages';
+  const isMushafPageOpen = !isMemTestOpen && currentPage != null && selectedSurahNumber !== null;
   const audioSurahInfo = SURAHS.find(s => s.n === curSurahAudioPlaying.current);
   const tafsirSurahInfo = SURAHS.find(s => s.n === tafsirState.surahNumber);
 
@@ -631,18 +656,14 @@ export const App: React.FC = () => {
         currentSection={currentSection}
         currentDesignStyle={currentDesignStyle}
         onSelectSection={(sec) => {
-          setSelectedSurahNumber(null);
-          setIsMemTestOpen(false);
-          setCurrentSection(sec);
+          selectSection(sec);
         }}
         onSelectLang={(code) => setLang(code)}
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
         onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
         onOpenDrawerMenu={() => setIsDrawerMenuOpen(true)}
         onLogoClick={() => {
-          setSelectedSurahNumber(null);
-          setIsMemTestOpen(false);
-          setCurrentSection('quran');
+          selectSection('quran');
         }}
       />
       )}
@@ -658,9 +679,7 @@ export const App: React.FC = () => {
         <TopNavbarHub
           currentSection={currentSection}
           onSelectSection={(sec) => {
-            setSelectedSurahNumber(null);
-            setIsMemTestOpen(false);
-            setCurrentSection(sec);
+            selectSection(sec);
           }}
           lang={lang}
           onOpenGlobalSearch={() => setIsSearchModalOpen(true)}
@@ -675,18 +694,14 @@ export const App: React.FC = () => {
             <SidebarDashboardNav
               currentSection={currentSection}
               onSelectSection={(sec) => {
-                setSelectedSurahNumber(null);
-                setIsMemTestOpen(false);
-                setCurrentSection(sec);
+                selectSection(sec);
               }}
               lang={lang}
               onOpenThemeModal={() => setIsThemeModalOpen(true)}
               onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
               onOpenGlobalSearch={() => setIsSearchModalOpen(true)}
               onLogoClick={() => {
-                setSelectedSurahNumber(null);
-                setIsMemTestOpen(false);
-                setCurrentSection('quran');
+                selectSection('quran');
               }}
             />
           </div>
@@ -695,14 +710,19 @@ export const App: React.FC = () => {
         {/* Main Content Area - Scrollable */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 relative pb-6">
           <Suspense fallback={<div className="flex items-center justify-center py-24 text-[var(--gold)] text-sm">جاري التحميل…</div>}>
+          {invalid && <p role="alert" className="m-3 rounded-xl border border-[var(--border2)] bg-[var(--bg2)] p-3 text-sm text-[var(--gold2)]">{lang==='ar'?'هذا الرابط لا يشير إلى سورة أو آية أو صفحة صالحة.':'This link does not point to a valid surah, verse or page.'}</p>}
           {/* If Memorization Test is active */}
           {isMemTestOpen ? (
             <MemTestSection
               lang={lang}
-              onBack={() => setIsMemTestOpen(false)}
+              onBack={goIndex}
             />
-          ) : selectedSurahNumber !== null && readerMode === 'pages' ? (
+          ) : currentPage != null && selectedSurahNumber !== null ? (
             <MushafPager
+              key={entry}
+              entryPage={currentPage.page}
+              entryEdition={currentPage.edition}
+              onPageChange={(page,edition,ref)=>navigate({kind:'page',page,edition},ref,true)}
               surah={selectedSurahNumber}
               initialAyah={selectedAyahNumber}
               lang={lang}
@@ -710,38 +730,31 @@ export const App: React.FC = () => {
               fontFamily={(QURAN_FONTS.find(f => f.id === currentQuranFont) || QURAN_FONTS[0]).fontFamily}
               activeSurah={curSurahAudioPlaying.current}
               activeAyah={currentPlayingAyah}
-              onBack={() => { setSelectedSurahNumber(null); setSelectedAyahNumber(undefined); }}
+              onBack={goIndex}
               onDesign={showMushafDesigns}
-              onVerses={({surah, ayah}) => {setSelectedSurahNumber(surah);setSelectedAyahNumber(ayah);setReaderMode('verse');}}
+              onVerses={({surah, ayah}) => {rememberMode(false);openVerses(surah,ayah);}}
               onPlay={(surah,ayah) => playAyahAudio(surah,ayah,true)}
             />
           ) : selectedSurahNumber !== null && !['modern', 'mushaf_page'].includes(currentDesignStyle) ? (
             <DesignReader
               design={currentDesignStyle}
-              onOpenMushafPages={(ayah) => {if (ayah) setSelectedAyahNumber(ayah);setReaderMode('pages');}}
+              onOpenMushafPages={(ayah) => {rememberMode(true);openPages(selectedSurahNumber,ayah||selectedAyahNumber||1);}}
               onOpenMushafDesigns={showMushafDesigns}
               surahNumber={selectedSurahNumber}
               initialAyahNumber={selectedAyahNumber}
               fontFamily={(QURAN_FONTS.find((f) => f.id === currentQuranFont) || QURAN_FONTS[0]).fontFamily}
               currentPlayingAyah={currentPlayingAyah}
               isPlaying={isPlaying}
-              onBack={() => {
-                setSelectedSurahNumber(null);
-                setSelectedAyahNumber(undefined);
-              }}
+              onBack={goIndex}
               onPlaySurah={(sn) => playSurahAudio(sn)}
               onPlayAyah={(sn, an) => playAyahAudio(sn, an)}
               onOpenTafsir={(sn, an, text) => handleOpenTafsir(sn, an, text)}
-              onNavigateSurah={(sn) => {
-                setSelectedSurahNumber(sn);
-                setSelectedAyahNumber(undefined);
-                document.querySelector('main')?.scrollTo({ top: 0 });
-              }}
+              onNavigateSurah={sn=>openVerses(sn)}
             />
           ) : selectedSurahNumber !== null ? (
             /* Surah Reader View */
             <SurahView
-              onOpenMushafPages={(ayah) => {if (ayah) setSelectedAyahNumber(ayah);setReaderMode('pages');}}
+              onOpenMushafPages={(ayah) => {rememberMode(true);openPages(selectedSurahNumber,ayah||selectedAyahNumber||1);}}
               onOpenMushafDesigns={showMushafDesigns}
               surahNumber={selectedSurahNumber}
               initialAyahNumber={selectedAyahNumber}
@@ -751,24 +764,17 @@ export const App: React.FC = () => {
               currentPlayingAyah={currentPlayingAyah}
               isPlaying={isPlaying}
               currentQuranFont={currentQuranFont}
-              onBack={() => {
-                setSelectedSurahNumber(null);
-                setSelectedAyahNumber(undefined);
-              }}
+              onBack={goIndex}
               onSelectReciter={(r) => setSelectedReciter(r)}
               onPlaySurah={(sn) => playSurahAudio(sn)}
               onPlayAyah={(sn, an) => playAyahAudio(sn, an)}
               onOpenRepeatModal={(sn) => {
-                setSelectedSurahNumber(sn);
+                if(sn!==selectedSurahNumber)openVerses(sn);
                 setIsRepeatModalOpen(true);
               }}
               onOpenTafsir={(sn, an, text) => handleOpenTafsir(sn, an, text)}
               onOpenAyahCard={(cardData) => setAyahCardData(cardData)}
-              onNavigateSurah={(sn) => {
-                setSelectedSurahNumber(sn);
-                setSelectedAyahNumber(undefined);
-                document.querySelector('main')?.scrollTo({ top: 0 });
-              }}
+              onNavigateSurah={sn=>openVerses(sn)}
             />
           ) : (
             /* Main Sections */
@@ -790,11 +796,8 @@ export const App: React.FC = () => {
               {currentSection === 'quran' && currentDesignStyle !== 'modern' && (
                 <DesignHome
                   design={currentDesignStyle}
-                  onSelectSurah={(sn, an) => {
-                    setSelectedSurahNumber(sn);
-                    setSelectedAyahNumber(an);
-                  }}
-                  onSelectSection={(sec) => setCurrentSection(sec)}
+                  onSelectSurah={openFromIndex}
+                  onSelectSection={(sec) => selectSection(sec)}
                   onOpenGlobalSearch={() => setIsSearchModalOpen(true)}
                   onOpenKhatmah={() => setIsKhatmahModalOpen(true)}
                   onOpenDrawer={() => setIsDrawerMenuOpen(true)}
@@ -811,22 +814,20 @@ export const App: React.FC = () => {
                 <QuranSection
                   lang={lang}
                   downloadedSurahs={downloadedSurahs}
-                  onSelectSurah={(sn, an) => {
-                    setSelectedSurahNumber(sn);
-                    setSelectedAyahNumber(an);
-                  }}
+                  onSelectSurah={openFromIndex}
+                  onSelectPage={(page)=>navigate({kind:'page',edition:edition(),page})}
                   onOpenGlobalSearch={() => setIsSearchModalOpen(true)}
-                  onOpenMemorizationTest={() => setIsMemTestOpen(true)}
+                  onOpenMemorizationTest={() => navigate(PRACTICE)}
                   onOpenOfflineManager={() => setIsOfflineModalOpen(true)}
                   onOpenKhatmahModal={() => setIsKhatmahModalOpen(true)}
                   onOpenRepeatModal={(sn) => {
-                    if (sn) setSelectedSurahNumber(sn);
+                    if (sn) openVerses(sn);
                     setIsRepeatModalOpen(true);
                   }}
                 />
               )}
 
-              {currentSection === 'azkar' && <AzkarSection lang={lang} onOpenRuqyah={() => setCurrentSection('ruqyah')} />}
+              {currentSection === 'azkar' && <AzkarSection lang={lang} onOpenRuqyah={() => selectSection('ruqyah')} />}
 
               {currentSection === 'tasbih' && <TasbihSection lang={lang} />}
 
@@ -896,9 +897,7 @@ export const App: React.FC = () => {
         <BottomNav
           currentSection={currentSection}
           onSelectSection={(sec) => {
-            setSelectedSurahNumber(null);
-            setIsMemTestOpen(false);
-            setCurrentSection(sec);
+            selectSection(sec);
           }}
           lang={lang}
         />
@@ -910,9 +909,7 @@ export const App: React.FC = () => {
         onClose={() => setIsDrawerMenuOpen(false)}
         currentSection={currentSection}
         onSelectSection={(sec) => {
-          setSelectedSurahNumber(null);
-          setIsMemTestOpen(false);
-          setCurrentSection(sec);
+          selectSection(sec);
           setIsDrawerMenuOpen(false);
         }}
         lang={lang}
@@ -921,7 +918,7 @@ export const App: React.FC = () => {
         onOpenGlobalSearch={() => setIsSearchModalOpen(true)}
         onOpenKhatmahModal={() => setIsKhatmahModalOpen(true)}
         onOpenMemTest={() => {
-          setIsMemTestOpen(true);
+          navigate(PRACTICE);
           setIsDrawerMenuOpen(false);
         }}
         onOpenReport={() => {
@@ -969,7 +966,7 @@ export const App: React.FC = () => {
       <AyahCardModal
         isOpen={!!ayahCardData}
         onClose={() => setAyahCardData(null)}
-        ayahData={ayahCardData}
+        data={ayahCardData}
         lang={lang}
       />
 
@@ -1020,7 +1017,7 @@ export const App: React.FC = () => {
         onClose={() => setIsSearchModalOpen(false)}
         lang={lang}
         onSelectAyahResult={(surahNum, ayahNum) => {
-          setSelectedSurahNumber(surahNum);
+          openVerses(surahNum,ayahNum);
           setCurrentPlayingAyah(ayahNum);
           playAyahAudio(surahNum, ayahNum);
         }}
