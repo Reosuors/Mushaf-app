@@ -3,6 +3,7 @@ import { Section } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 import { hapticFeedback } from '../utils/haptics';
 import { SectionIcon } from './IslamicOrnaments';
+import { getUIStrings } from '../utils/uiTranslations';
 
 interface BottomNavProps {
   currentSection: Section;
@@ -16,6 +17,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   lang,
 }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
+  const ui = getUIStrings(lang);
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
 
   const navItems: { id: Section; label: string }[] = [
@@ -25,7 +27,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'tasbih', label: t.navTasbih || 'التسبيح' },
     { id: 'asma', label: t.navAsma || 'الأسماء' },
     { id: 'ruqyah', label: isRtl ? 'الرقية' : 'Ruqyah' },
-    { id: 'board', label: isRtl ? 'الختمات' : 'Khatmas' },
+    { id: 'board', label: ui.khatmas || (isRtl ? 'الختمات' : 'Khatmas') },
     { id: 'support', label: t.navSupport || 'ادعمنا' },
   ];
 
