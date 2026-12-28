@@ -1,15 +1,52 @@
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications,type LocalNotificationSchema} from '@capacitor/local-notifications';
 
-// The selected in-app Adhan is the only audio for this visual companion alert.
-// A separate Android Low channel avoids stacking the default chime over it.
-const ADHAN_VISUAL_CHANNEL='mushaf_prayer_visual_v1';
-let channelReady:Promise<void>|undefined;
-export async function showPrayerVisual(notification:LocalNotificationSchema){
-  if(Capacitor.getPlatform()==='android'){
-    channelReady ||= LocalNotifications.createChannel({id:ADHAN_VISUAL_CHANNEL,name:'Prayer time reminders',description:'Visual prayer reminders. Any chosen Adhan audio plays separately in Mushaf.',importance:2,vibration:false}).catch(()=>{channelReady=undefined;});
-    await channelReady;
-    return LocalNotifications.schedule({notifications:[{...notification,channelId:ADHAN_VISUAL_CHANNEL,sound:''}]});
+// Prayer reminders must be audible: a phone that only shows a silent card at prayer time
+// is not an adhan. The sound comes from res/raw/takbeer_short.mp3 (bundled at build time);
+// the full chosen adhan still plays inside the app when it is open.
+//
+// Android notification channels are immutable once created, so the audible channel gets a
+// new id: everyone upgrading from an earlier install keeps their old silent channel and
+// still lands on the new one.
+const ADHAN_SOUND_CHANNEL = 'mushaf_prayer_adhan_v2';
+const ADHAN_SILENT_CHANNEL = 'mushaf_prayer_visual_v2';
+const ADHAN_SOUND_FILE = 'takbeer_short';
+
+const ready: Record<string, Promise<void> | undefined> = {};
+
+async function ensureChannel(id: string, audible: boolean): Promise<void> {
+  ready[id] ||= LocalNotifications.createChannel({
+    id,
+    name: audible ? 'Adhan at prayer time' : 'Prayer time reminders',
+    description: audible
+      ? 'Plays the takbir sound at prayer time. The full adhan plays inside Mushaf.'
+      : 'Silent prayer reminders.',
+    importance: audible ? 5 : 2,
+    vibration: audible,
+    sound: audible ? ADHAN_SOUND_FILE : undefined,
+  } as any).catch(() => {
+    ready[id] = undefined;
+  });
+  await ready[id];
+}
+
+export async function showPrayerVisual(
+  notification: LocalNotificationSchema,
+  options?: { audible?: boolean },
+) {
+  const audible = options?.audible !== false;
+  if (Capacitor.getPlatform() === 'android') {
+    const channelId = audible ? ADHAN_SOUND_CHANNEL : ADHAN_SILENT_CHANNEL;
+    await ensureChannel(channelId, audible);
+    return LocalNotifications.schedule({
+      notifications: [
+        {
+          ...notification,
+          channelId,
+          sound: audible ? ADHAN_SOUND_FILE : '',
+        },
+      ],
+    });
   }
-  return LocalNotifications.schedule({notifications:[notification]});
+  return LocalNotifications.schedule({notifications: [notification]});
 }

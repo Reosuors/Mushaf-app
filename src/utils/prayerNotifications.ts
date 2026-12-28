@@ -135,7 +135,7 @@ export function checkPrayerTimesForAdhan(
               body,
               schedule: { at: new Date(Date.now() + 1000) },
               extra: { prayerKey: pKey },
-        }).catch((e) => console.warn('Native notification send failed:', e));
+        }, { audible: settings.soundType !== 'silent' }).catch((e) => console.warn('Native notification send failed:', e));
       } else if ('Notification' in window && Notification.permission === 'granted') {
         try {
           new Notification(title, {

@@ -105,6 +105,13 @@ jobs:
         # Copy and register the persistent Android home-screen widget.
         python3 scripts/prepare-widget-android.py
 
+    - name: Bundle the adhan notification sound
+      run: |
+        # Android notification channels play a res/raw sound; the web copy is not enough.
+        mkdir -p android/app/src/main/res/raw
+        cp public/takbeer-short.mp3 android/app/src/main/res/raw/takbeer_short.mp3
+        ls -l android/app/src/main/res/raw/
+
     - name: Fix Duplicate Kotlin Classes
       run: |
         echo "configurations.all { resolutionStrategy.eachDependency { if (requested.group == 'org.jetbrains.kotlin') { useVersion '1.8.22' } } }" >> android/app/build.gradle
