@@ -362,6 +362,16 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
           return (
             <div
               key={surah.n}
+              role="button"
+              tabIndex={0}
+              aria-label={`${localizedName} — ${surah.ar}`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  hapticFeedback.navigation();
+                  onSelectSurah(surah.n);
+                }
+              }}
               onClick={() => {
                 hapticFeedback.navigation();
                 onSelectSurah(surah.n);

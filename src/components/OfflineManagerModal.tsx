@@ -148,6 +148,7 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label={isRtl ? 'إغلاق' : 'Close'}
             className="w-8 h-8 rounded-full bg-[var(--bg3)] hover:bg-[var(--border2)] text-[var(--text2)] flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
@@ -343,7 +344,7 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
             onClick={onClose}
             className="px-5 py-2 rounded-xl bg-[var(--gold)] text-black text-xs font-bold hover:bg-[var(--gold2)] transition-colors cursor-pointer"
           >
-            {t.done || 'Done'}
+            {isRtl ? 'تم' : 'Done'}
           </button>
         </div>
       </div>

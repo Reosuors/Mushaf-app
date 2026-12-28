@@ -11,6 +11,7 @@ import {
   type SupportProduct,
 } from '../utils/donations';
 import { MihrabBackdrop, GoldDivider } from './IslamicOrnaments';
+import { loadReadingProgress } from '../utils/readingProgress';
 
 interface SupportSectionProps {
   lang: string;
@@ -21,7 +22,7 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
   const paymentsPaused = useFeaturePaused('app_support');
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
 
-  const [stats, setStats] = useState({ prayers: 0, azkar: 0, tasbih: 0 });
+  const [stats, setStats] = useState({ surahs: 0, azkar: 0, tasbih: 0 });
   const [mode, setMode] = useState<DonationMode | null>(null);
 
   useEffect(() => {
@@ -33,10 +34,12 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
   }, []);
 
   useEffect(() => {
+    // Real usage only: never show invented counts to a new user.
+    const progress = loadReadingProgress();
     setStats({
-      prayers: parseInt(localStorage.getItem('prayers_checked') || '12', 10),
-      azkar: parseInt(localStorage.getItem('azkar_read') || '45', 10),
-      tasbih: parseInt(localStorage.getItem('tasbih_lifetime') || '128', 10),
+      surahs: progress.completedSurahs.length,
+      azkar: parseInt(localStorage.getItem('azkar_read') || '0', 10) || 0,
+      tasbih: parseInt(localStorage.getItem('tasbih_lifetime') || '0', 10) || 0,
     });
   }, []);
 
@@ -96,10 +99,10 @@ export const SupportSection: React.FC<SupportSectionProps> = ({ lang }) => {
         <div className="grid grid-cols-3 gap-2.5 text-center">
           <div className="bg-[var(--bg3)]/75 border border-[var(--border2)] rounded-2xl p-3.5">
             <span className="font-amiri text-2xl font-bold text-[var(--gold2)] block tabular-nums">
-              {stats.prayers}
+              {stats.surahs}
             </span>
             <span className="text-[0.66rem] text-[var(--text3)]">
-              {isRtl ? 'مواقيت صلاة' : 'Prayer Checks'}
+              {isRtl ? 'سور مقروءة' : 'Surahs Read'}
             </span>
           </div>
 
