@@ -3,7 +3,7 @@
 set -euo pipefail
 VERSION="$1"; FILE="$2"; NAME="$3"; TAG="v$VERSION"
 [[ "$VERSION" =~ ^1\.0\.[0-9]+$ ]] || { echo 'Invalid release version' >&2; exit 2; }
-case "$NAME" in Mushaf.apk|Mushaf-Setup.exe|Mushaf.dmg|Mushaf.aab) ;; *) exit 2;; esac
+case "$NAME" in Mushaf.apk|Mushaf-Setup.exe|Mushaf.dmg|Mushaf.aab|Mushaf-linux-x86_64.AppImage) ;; *) exit 2;; esac
 export GH_REPO="${GITHUB_REPOSITORY:?}"
 stage=$(mktemp -d); trap 'rm -rf -- "$stage"' EXIT
 cp "$FILE" "$stage/$NAME"
