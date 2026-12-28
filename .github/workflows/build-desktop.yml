@@ -26,6 +26,10 @@ jobs:
             target: --mac
             out: out/Mushaf.dmg
             asset: Mushaf.dmg
+          - os: ubuntu-latest
+            target: --linux AppImage
+            out: out/Mushaf.AppImage
+            asset: Mushaf-linux-x86_64.AppImage
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -86,6 +90,20 @@ jobs:
         codesign --force --deep --sign - "$APP"
         codesign --verify --deep --strict --verbose=2 "$APP"
         npx electron-builder --mac dmg --universal --prepackaged "$APP" --config electron-builder.json --publish never
+        ls -la out
+
+    - name: Build Linux AppImage (unsigned)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      run: |
+        cd desktop-app
+        npx electron-builder --linux AppImage --x64 --config electron-builder.json --publish never
+        ls -la out
+        # electron-builder names the file after the version; the release asset name is fixed.
+        mv "$(ls out/*.AppImage | head -1)" out/Mushaf.AppImage
+        chmod +x out/Mushaf.AppImage
         ls -la out
 
     - name: Upload installer

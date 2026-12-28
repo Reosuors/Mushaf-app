@@ -41,11 +41,18 @@
       if(!rel||rel.draft||rel.prerelease||!Array.isArray(rel.assets)) return;
       var tag=String(rel.tag_name||'');
       if(!/^v\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(tag)) return;
-      var v=tag.slice(1), expected=tag==='v1.0.45'?[apk,win,mac]:[apk,win,mac,linux];
-      var assets=expected.map(function(name){
+      var v=tag.slice(1);
+      // Android, Windows and macOS must all be in the release before the page trusts it.
+      // Linux is shown only when that build is actually there, so a missing AppImage can
+      // never freeze the whole page on an old version again.
+      var required=[apk,win,mac], expected=required.slice();
+      function findAsset(name){
         return rel.assets.find(function(a){return a&&a.name===name&&a.label==='Mushaf '+v&&a.state==='uploaded'&&a.size>0&&a.browser_download_url===root+tag+'/'+name&&/^sha256:[0-9a-f]{64}$/.test(a.digest||'')});
-      });
+      }
+      var assets=required.map(findAsset);
       if(!assets.every(Boolean)) return;
+      var linuxAsset=findAsset(linux);
+      if(linuxAsset){ expected.push(linux); assets.push(linuxAsset); }
       assets.forEach(function(a){
         var link=document.querySelector('[data-binary="'+a.name+'"]');
         var el=document.querySelector('[data-size="'+a.name+'"]');
