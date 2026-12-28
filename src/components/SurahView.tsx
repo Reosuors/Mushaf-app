@@ -133,7 +133,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
   };
 
   const [focusMode, setFocusMode] = useState<boolean>(false);
-  const [showControls, setShowControls] = useState<boolean>(true);
+  const [showControls, setShowControls] = useState<boolean>(false);
   const [filterQuery, setFilterQuery] = useState('');
   const [jumpAyah, setJumpAyah] = useState('');
 
