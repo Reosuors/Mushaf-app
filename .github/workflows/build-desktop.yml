@@ -39,16 +39,9 @@ jobs:
 
     - name: Use the same version number as the Android build of this commit
       shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
       run: |
-        for i in $(seq 1 12); do
-          N=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-app.yml/runs?head_sha=${GITHUB_SHA}&per_page=1" --jq '.workflow_runs[0].run_number // empty' 2>/dev/null || true)
-          if [[ "$N" =~ ^[0-9]+$ ]]; then break; fi
-          sleep 5
-        done
-        if [[ ! "$N" =~ ^[0-9]+$ ]]; then echo 'No matching Android build run for this commit; will not overwrite an existing release.' >&2; exit 1; fi
-        V="1.0.$((N + 4))"
+        V=$(tr -d '[:space:]' < .release-version)
+        [[ "$V" =~ ^1\.0\.[0-9]+$ ]] || { echo "Bad .release-version: $V" >&2; exit 1; }
         echo "APP_VERSION=$V" >> "$GITHUB_ENV"
         echo "Version: $V"
 

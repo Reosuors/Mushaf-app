@@ -33,11 +33,15 @@ jobs:
     - name: Select direct release version
       shell: bash
       run: |
-        # Versions 42 (private Play) and 43–45 (coordinated direct) were built separately.
-        CODE=$((GITHUB_RUN_NUMBER + 4))
+        # Version comes from .release-version so every build of a commit agrees on it,
+        # and so it can never fall below the version already published.
+        V=$(tr -d '[:space:]' < .release-version)
+        [[ "$V" =~ ^1\.0\.[0-9]+$ ]] || { echo "Bad .release-version: $V" >&2; exit 1; }
+        CODE=${V##*.}
         echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
-        echo "VERSION_NAME=1.0.$CODE" >> "$GITHUB_ENV"
-        echo "VITE_APP_VERSION=1.0.$CODE" >> "$GITHUB_ENV"
+        echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+        echo "VITE_APP_VERSION=$V" >> "$GITHUB_ENV"
+        echo "Version: $V (code $CODE)"
 
     - name: Build Web Assets
       run: npm run build
