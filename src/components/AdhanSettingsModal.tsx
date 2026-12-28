@@ -258,6 +258,7 @@ export const AdhanSettingsModal: React.FC<AdhanSettingsModalProps> = ({
 
           <button
             onClick={onClose}
+            aria-label={isRtl ? 'إغلاق' : 'Close'}
             className="w-8 h-8 rounded-full bg-[var(--bg3)] text-[var(--text2)] flex items-center justify-center hover:text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

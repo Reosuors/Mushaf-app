@@ -171,6 +171,7 @@ export const TafsirModal: React.FC<TafsirModalProps> = ({
             {/* Close Button */}
             <button
               onClick={onClose}
+              aria-label={isRtl ? 'إغلاق' : 'Close'}
               className="w-7 h-7 rounded-lg bg-[var(--bg3)] text-[var(--text2)] border border-[var(--border2)] flex items-center justify-center hover:text-[var(--text)] active:scale-95 transition-all cursor-pointer"
             >
               <X className="w-4 h-4" />

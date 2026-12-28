@@ -180,7 +180,7 @@ export const KhatmahModal: React.FC<KhatmahModalProps> = ({
             </div>
           </div>
 
-          <button
+          <button aria-label="إغلاق / Close"
             onClick={onClose}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text2)] hover:text-[var(--text)] hover:bg-[var(--bg3)] transition-all cursor-pointer"
           >

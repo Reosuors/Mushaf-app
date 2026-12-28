@@ -189,7 +189,7 @@ export const RepeatModal: React.FC<RepeatModalProps> = ({
             {isPaused ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4 fill-current" />}
             <span>{isPaused ? t.resumeRepeat : t.pauseRepeat}</span>
           </button>
-          <button
+          <button aria-label="إغلاق / Close"
             onClick={onStopSession}
             className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 active:scale-95 transition-all cursor-pointer"
           >
