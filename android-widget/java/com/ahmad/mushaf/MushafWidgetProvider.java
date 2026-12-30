@@ -1,5 +1,6 @@
 package com.ahmad.mushaf;
 
+
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -51,8 +52,13 @@ public class MushafWidgetProvider extends AppWidgetProvider {
     }
 
     /** 0 = small, 1 = medium, 2 = large — from the size the launcher gives this widget (updates on resize). */
+    static int forceSize = -1; // render-test hook
+
     static int sizeClass(AppWidgetManager mgr, int id) {
-        Bundle o = mgr.getAppWidgetOptions(id);
+        if (forceSize >= 0) return forceSize;
+        Bundle o;
+        try { o = mgr.getAppWidgetOptions(id); } catch (Throwable t) { o = new Bundle(); }
+        if (o == null) o = new Bundle();
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
         int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
         if (h < 150 || w < 180) return 0;
@@ -60,7 +66,7 @@ public class MushafWidgetProvider extends AppWidgetProvider {
         return 2;
     }
 
-    static void render(Context context, AppWidgetManager mgr, int id) {
+    static RemoteViews build(Context context, AppWidgetManager mgr, int id) {
         int[] ref = QuranData.ayahOfDay(Calendar.getInstance());
         String text = QuranData.readAyah(context, ref[0], ref[1]);
         String label = "\u0633\u0648\u0631\u0629 " + QuranData.NAMES[ref[0] - 1] + " \u00B7 " + QuranData.arabicDigits(ref[1]);
@@ -68,9 +74,7 @@ public class MushafWidgetProvider extends AppWidgetProvider {
         int layout = size == 0 ? R.layout.widget_ayah_small : size == 1 ? R.layout.widget_ayah_day : R.layout.widget_ayah_large;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         int accent = WidgetTheme.accent(context);
-        v.setImageViewBitmap(R.id.widget_bg, WidgetTheme.glassBitmap(context, 480, 320));
         v.setTextColor(R.id.widget_surah_label, WidgetTheme.lighter(accent, 0.3f));
-        if (size > 0) v.setTextColor(R.id.widget_title, WidgetTheme.lighter(accent, 0.15f));
         v.setTextViewText(R.id.widget_ayah_text, "\uFD3F" + text + "\uFD3E");
         v.setTextViewText(R.id.widget_surah_label, label);
 
@@ -80,7 +84,21 @@ public class MushafWidgetProvider extends AppWidgetProvider {
         open.putExtra("open_ayah", ref[1]);
         PendingIntent pi = PendingIntent.getActivity(context, 7000 + id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.widget_root, pi);
-        mgr.updateAppWidget(id, v);
+        return v;
+    }
+
+    static void render(Context context, AppWidgetManager mgr, int id) {
+        try {
+            mgr.updateAppWidget(id, build(context, mgr, id));
+        } catch (Throwable t) {
+            android.util.Log.w("MushafWidget", "ayah update failed", t);
+            try {
+                RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_ayah_day);
+                String msg = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+                v.setTextViewText(R.id.widget_ayah_text, "\u26A0 " + (msg.length() > 90 ? msg.substring(0, 90) : msg));
+                mgr.updateAppWidget(id, v);
+            } catch (Throwable ignored) { }
+        }
     }
 
     private static PendingIntent midnightIntent(Context context) {

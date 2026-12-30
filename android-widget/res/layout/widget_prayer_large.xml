@@ -2,44 +2,54 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:src="@drawable/widget_bg_glass" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:gravity="center" android:layoutDirection="rtl"
-    android:padding="16dp">
-    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@drawable/widget_glass_highlight" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
-        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="🕌 مواقيت الصلاة"
-            android:textColor="#FFE6C875" android:textSize="15sp" android:textStyle="bold" android:letterSpacing="0.02" />
+        android:src="@drawable/wg_prayer_card" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layoutDirection="ltr" android:paddingStart="12dp" android:paddingEnd="12dp"
+        android:paddingTop="10dp" android:paddingBottom="10dp">
         <TextView android:id="@+id/p_city" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_badge_glass" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
-            android:textColor="#CCF5EEDB" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:text="" />
-    </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
-        <ImageView android:layout_width="3dp" android:layout_height="52dp" android:layout_marginEnd="10dp" android:src="@drawable/widget_accent_bar" android:scaleType="fitXY" android:importantForAccessibility="no" />
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-            <TextView android:id="@+id/p_next_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الصلاة القادمة"
-                android:textColor="#FFE6C875" android:textSize="15sp" android:textStyle="bold" />
-            <TextView android:id="@+id/p_next_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--"
-                android:textColor="#FFF5EEDB" android:textSize="32sp" android:textStyle="bold" android:letterSpacing="0.02" />
+            android:layout_alignParentStart="true" android:layout_alignParentTop="true"
+            android:background="@drawable/wg_pill_bg" android:paddingStart="14dp" android:paddingEnd="14dp"
+            android:paddingTop="4dp" android:paddingBottom="4dp"
+            android:drawablePadding="5dp" android:gravity="center_vertical"
+            android:textColor="#FFF6EEDC" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:text="افتح التطبيق واختر مدينتك" />
+        <LinearLayout android:id="@+id/p_next_block" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true" android:layout_alignParentTop="true"
+            android:orientation="vertical" android:gravity="end">
+            <TextView android:id="@+id/p_next_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="الصلاة القادمة" android:drawableStart="@drawable/wg_moon" android:drawablePadding="5dp"
+                android:gravity="center_vertical" android:textColor="#FFF3D9A4" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:id="@+id/p_next_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--:--" android:textColor="#FFFFFFFF" android:textSize="34sp" android:textStyle="bold"
+                android:layoutDirection="ltr" android:includeFontPadding="false" />
             <Chronometer android:id="@+id/p_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#CCD4AF37" android:textSize="14sp" android:layoutDirection="ltr" />
+                android:textColor="#FFF3D9A4" android:textSize="11sp" android:layoutDirection="ltr" android:includeFontPadding="false" />
         </LinearLayout>
-    </LinearLayout>
-    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="6dp" android:src="@drawable/widget_gold_line" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <TextView android:id="@+id/p_fajr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:background="@drawable/widget_chip" android:layout_marginTop="4dp" android:paddingStart="14dp" android:paddingEnd="14dp"
-        android:textColor="#FFF5EEDB" android:textSize="14sp" android:maxLines="2" android:text="" />
-    <TextView android:id="@+id/p_dhuhr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:background="@drawable/widget_chip" android:layout_marginTop="4dp" android:paddingStart="14dp" android:paddingEnd="14dp"
-        android:textColor="#FFF5EEDB" android:textSize="14sp" android:maxLines="2" android:text="" />
-    <TextView android:id="@+id/p_asr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:background="@drawable/widget_chip" android:layout_marginTop="4dp" android:paddingStart="14dp" android:paddingEnd="14dp"
-        android:textColor="#FFF5EEDB" android:textSize="14sp" android:maxLines="2" android:text="" />
-    <TextView android:id="@+id/p_maghrib" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:background="@drawable/widget_chip" android:layout_marginTop="4dp" android:paddingStart="14dp" android:paddingEnd="14dp"
-        android:textColor="#FFF5EEDB" android:textSize="14sp" android:maxLines="2" android:text="" />
-    <TextView android:id="@+id/p_isha" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical|start"
-        android:background="@drawable/widget_chip" android:layout_marginTop="4dp" android:paddingStart="14dp" android:paddingEnd="14dp"
-        android:textColor="#FFF5EEDB" android:textSize="14sp" android:maxLines="2" android:text="" />
-</LinearLayout>
+        <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_below="@id/p_city"
+            android:layout_alignParentStart="true" android:layout_marginTop="2dp" android:layout_marginEnd="110dp"
+            android:src="@drawable/wg_arc" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <LinearLayout android:id="@+id/p_row" android:layout_width="match_parent" android:layout_height="62dp"
+            android:layout_alignParentBottom="true" android:orientation="horizontal" android:layoutDirection="ltr"
+            android:baselineAligned="false">
+            <TextView android:id="@+id/p_isha" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
+                android:gravity="center_horizontal|top" android:paddingTop="16dp" android:layout_marginTop="12dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="العشاء
+--:--" />
+            <TextView android:id="@+id/p_maghrib" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
+                android:gravity="center_horizontal|top" android:paddingTop="16dp" android:layout_marginTop="12dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="المغرب
+--:--" />
+            <TextView android:id="@+id/p_asr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
+                android:gravity="center_horizontal|top" android:paddingTop="16dp" android:layout_marginTop="12dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="العصر
+--:--" />
+            <TextView android:id="@+id/p_dhuhr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
+                android:gravity="center_horizontal|top" android:paddingTop="16dp" android:layout_marginTop="12dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="الظهر
+--:--" />
+            <TextView android:id="@+id/p_fajr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
+                android:gravity="center_horizontal|top" android:paddingTop="16dp" android:layout_marginTop="12dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="الفجر
+--:--" />
+        </LinearLayout>
+    </RelativeLayout>
 </FrameLayout>

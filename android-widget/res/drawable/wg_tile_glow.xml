@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Highlight behind the tile of the NEXT prayer. A shape, not a bitmap, so it lines up with
+     the card's tiles at every widget size and carries no icon of its own. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#2ED4AF37" />
+    <stroke android:width="1.5dp" android:color="#B3D4AF37" />
+    <corners android:radius="16dp" />
+</shape>

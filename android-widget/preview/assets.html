@@ -1,0 +1,135 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  body{margin:0;background:transparent;font-family:'Noto Naskh Arabic',serif}
+  .asset{position:relative;display:block}
+  svg{display:block}
+</style></head>
+<body>
+
+<!-- AYAH CARD (arch) 1200x620 -->
+<div class="asset" id="ayah-card" style="width:1200px;height:620px">
+  <svg width="1200" height="620" viewBox="0 0 1200 620">
+    <defs>
+      <linearGradient id="glassA" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a3a6b" stop-opacity=".42"/>
+        <stop offset="0.55" stop-color="#2a1f45" stop-opacity=".34"/>
+        <stop offset="1" stop-color="#1b1530" stop-opacity=".44"/>
+      </linearGradient>
+      <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#F3D9A4" stop-opacity=".85"/>
+        <stop offset=".5" stop-color="#C9A24A" stop-opacity=".65"/>
+        <stop offset="1" stop-color="#F3D9A4" stop-opacity=".85"/>
+      </linearGradient>
+      <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFE9B0"/><stop offset="1" stop-color="#C79B3C"/>
+      </linearGradient>
+      <clipPath id="archClip">
+        <path d="M56 190 C56 88 150 56 300 50 L500 32 Q600 12 700 32 L900 50 C1050 56 1144 88 1144 190 L1144 546 Q1144 592 1092 592 L108 592 Q56 592 56 546 Z"/>
+      </clipPath>
+    </defs>
+    <!-- card body -->
+    <path d="M56 190 C56 88 150 56 300 50 L500 32 Q600 12 700 32 L900 50 C1050 56 1144 88 1144 190 L1144 546 Q1144 592 1092 592 L108 592 Q56 592 56 546 Z"
+          fill="url(#glassA)" stroke="url(#goldLine)" stroke-width="2.5"/>
+    <path d="M74 202 Q74 84 196 76 L522 44 Q600 22 678 44 L1004 76 Q1126 84 1126 202 L1126 536 Q1126 576 1086 576 L114 576 Q74 576 74 536 Z"
+          fill="none" stroke="url(#goldLine)" stroke-width="1.2" opacity=".75"/>
+    <!-- corner curls -->
+    <g stroke="url(#goldLine)" fill="none" stroke-width="1.6" opacity=".9">
+      <path d="M100 132 q0 -20 20 -20 q15 0 15 12 q0 9 -9 9 q-6 0 -6 -6"/>
+      <path d="M1100 132 q0 -20 -20 -20 q-15 0 -15 12 q0 9 9 9 q6 0 6 -6"/>
+      <path d="M100 512 q0 20 20 20 q15 0 15 -12 q0 -9 -9 -9 q-6 0 -6 6"/>
+      <path d="M1100 512 q0 20 -20 20 q-15 0 -15 -12 q0 -9 9 -9 q6 0 6 6"/>
+    </g>
+    <!-- top ornament: 8-point star + crescent + swirls -->
+    <g transform="translate(600,54) scale(0.56)">
+      <path d="M0 -52 L14 -18 L48 -30 L34 4 L64 22 L28 30 L32 66 L0 44 L-32 66 L-28 30 L-64 22 L-34 4 L-48 -30 L-14 -18 Z"
+            fill="none" stroke="url(#goldLine)" stroke-width="2.4" opacity=".95"/>
+      <path d="M6 -14 a16 16 0 1 0 -1 26 a13 13 0 1 1 1 -26 z" fill="none" stroke="#E8C87A" stroke-width="1.6" opacity=".95"/>
+      <circle cx="0" cy="4" r="4" fill="#E8C87A" opacity=".9"/>
+      <g stroke="url(#goldLine)" fill="none" stroke-width="1.6" opacity=".95">
+        <path d="M-70 10 q-26 -12 -50 4 q-16 10 -34 4"/>
+        <path d="M70 10 q26 -12 50 4 q16 10 34 4"/>
+        <path d="M-96 22 q-18 8 -30 2"/>
+        <path d="M96 22 q18 8 30 2"/>
+      </g>
+    </g>
+    <!-- bottom divider with 4-point star -->
+    <g transform="translate(600,556)">
+      <line x1="-150" y1="0" x2="-22" y2="0" stroke="url(#goldLine)" stroke-width="1.3" opacity=".8"/>
+      <line x1="22" y1="0" x2="150" y2="0" stroke="url(#goldLine)" stroke-width="1.3" opacity=".8"/>
+      <path d="M0 -18 L7 -6 L20 0 L7 6 L0 18 L-7 6 L-20 0 L-7 -6 Z" fill="url(#goldFill)"/>
+      <circle cx="-26" cy="0" r="2.4" fill="#E8C87A"/><circle cx="26" cy="0" r="2.4" fill="#E8C87A"/>
+      <circle cx="-13" cy="0" r="1.4" fill="#E8C87A" opacity=".8"/><circle cx="13" cy="0" r="1.4" fill="#E8C87A" opacity=".8"/>
+    </g>
+  </svg>
+</div>
+
+<!-- PRAYER CARD 1200x620 -->
+<div class="asset" id="prayer-card" style="width:1200px;height:620px">
+  <svg width="1200" height="620" viewBox="0 0 1200 620">
+    <defs>
+      <linearGradient id="glassP" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a3a6b" stop-opacity=".40"/>
+        <stop offset=".6" stop-color="#241b3c" stop-opacity=".34"/>
+        <stop offset="1" stop-color="#191330" stop-opacity=".44"/>
+      </linearGradient>
+    </defs>
+    <rect x="6" y="6" width="1188" height="608" rx="58" fill="url(#glassP)" stroke="url(#goldLine)" stroke-width="2.4"/>
+    <rect x="20" y="20" width="1160" height="580" rx="46" fill="none" stroke="url(#goldLine)" stroke-width="1" opacity=".45"/>
+  </svg>
+</div>
+
+<!-- ARC with sun, glow dot, crescent 1000x300 -->
+<div class="asset" id="arc" style="width:1000px;height:300px">
+  <svg width="1000" height="300" viewBox="0 0 1000 300">
+    <defs>
+      <linearGradient id="arcG" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" stop-color="#FFD98A" stop-opacity=".95"/>
+        <stop offset="1" stop-color="#FFE9B0" stop-opacity=".95"/>
+      </linearGradient>
+      <radialGradient id="halo"><stop offset="0" stop-color="#FFE9B0" stop-opacity=".95"/><stop offset="1" stop-color="#FFE9B0" stop-opacity="0"/></radialGradient>
+      <radialGradient id="sunGlow"><stop offset="0" stop-color="#FFD98A" stop-opacity=".9"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path id="arcPath" d="M70 240 C200 120 340 70 480 110" fill="none" stroke="url(#arcG)" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 13"/>
+    <path d="M480 110 C620 40 760 58 862 84" fill="none" stroke="url(#arcG)" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 13"/>
+    <!-- sun -->
+    <circle cx="70" cy="238" r="34" fill="url(#sunGlow)"/>
+    <g transform="translate(70,238)" stroke="#FFE0A0" stroke-width="2.6" fill="none">
+      <circle r="12" fill="#FFE9B0" stroke="none"/>
+      <g><line x1="0" y1="-18" x2="0" y2="-27"/><line x1="0" y1="18" x2="0" y2="27"/><line x1="-18" y1="0" x2="-27" y2="0"/><line x1="18" y1="0" x2="27" y2="0"/>
+      <line x1="13" y1="-13" x2="19" y2="-19"/><line x1="-13" y1="13" x2="-19" y2="19"/><line x1="13" y1="13" x2="19" y2="19"/><line x1="-13" y1="-13" x2="-19" y2="-19"/></g>
+    </g>
+    <!-- centre glow dot -->
+    <circle cx="480" cy="110" r="40" fill="url(#halo)"/>
+    <circle cx="480" cy="110" r="11" fill="#FFF6DC"/>
+    <circle cx="480" cy="110" r="17" fill="none" stroke="#FFE9B0" stroke-width="2" opacity=".8"/>
+    <!-- crescent with star -->
+    <g transform="translate(880,80)">
+      <circle r="34" fill="url(#sunGlow)"/>
+      <path d="M8 -26 a30 30 0 1 0 -2 50 a24 24 0 1 1 2 -50 z" fill="#FFE9B0"/>
+      <path d="M14 -10 l3.4 7.6 8.2 1 -6 5.6 1.6 8.2 -7.2 -4.2 -7.2 4.2 1.6 -8.2 -6 -5.6 8.2 -1 z" fill="#FFE9B0"/>
+    </g>
+  </svg>
+</div>
+
+<!-- tiles 240x240 -->
+<div class="asset" id="tile" style="width:240px;height:240px">
+  <svg width="240" height="240" viewBox="0 0 240 240">
+    <rect x="3" y="3" width="234" height="234" rx="34" fill="#FFFFFF" fill-opacity=".07" stroke="url(#goldLine)" stroke-opacity=".55" stroke-width="2"/>
+  </svg>
+</div>
+<div class="asset" id="tile-on" style="width:240px;height:240px">
+  <svg width="240" height="240" viewBox="0 0 240 240">
+    <defs><radialGradient id="tileGlow"><stop offset=".55" stop-color="#C9A24A" stop-opacity="0"/><stop offset="1" stop-color="#C9A24A" stop-opacity=".55"/></radialGradient></defs>
+    <rect x="3" y="3" width="234" height="234" rx="34" fill="#FFFFFF" fill-opacity=".10" stroke="#F3D9A4" stroke-width="3"/>
+    <rect x="3" y="3" width="234" height="234" rx="34" fill="url(#tileGlow)"/>
+  </svg>
+</div>
+
+<!-- pill 420x90 -->
+<div class="asset" id="pill" style="width:420px;height:90px">
+  <svg width="420" height="90" viewBox="0 0 420 90">
+    <rect x="2" y="2" width="416" height="86" rx="40" fill="#FFFFFF" fill-opacity=".05" stroke="url(#goldLine)" stroke-opacity=".7" stroke-width="2"/>
+  </svg>
+</div>
+
+</body></html>

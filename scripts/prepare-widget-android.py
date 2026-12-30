@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -9,6 +10,14 @@ for source in (root / "android-widget/java/com/ahmad/mushaf").glob("*.java"):
     (java_dir / source.name).write_text(source.read_text())
 
 # copy every widget resource (layouts for small / medium / large, drawables, provider info)
+# bitmap widget art (rendered from android-widget/preview/assets.html) ships as-is, no density scaling
+nodpi_src = root / "android-widget/res/drawable-nodpi"
+if nodpi_src.is_dir():
+    nodpi_dst = res_dir / "drawable-nodpi"
+    nodpi_dst.mkdir(parents=True, exist_ok=True)
+    for png in sorted(nodpi_src.glob("*.png")):
+        (nodpi_dst / png.name).write_bytes(png.read_bytes())
+
 for kind in ["layout", "drawable", "xml"]:
     for source in sorted((root / "android-widget/res" / kind).glob("*.xml")):
         target = res_dir / kind / source.name
@@ -16,6 +25,9 @@ for kind in ["layout", "drawable", "xml"]:
         target.write_text(source.read_text())
 
 main = java_dir / "MainActivity.java"
+if not main.exists():
+    # the trial build keeps its activity one package down
+    main = java_dir / "trial/MainActivity.java"
 text = main.read_text()
 if "WidgetBridgePlugin" not in text:
     text = text.replace(
@@ -69,35 +81,43 @@ if "com.android.vending.BILLING" not in text:
     start = text.find(">", text.find("<manifest ")) + 1
     text = text[:start] + "\n    <uses-permission android:name=\"com.android.vending.BILLING\" />\n" + text[start:]
 
-receivers = """        <receiver
-            android:name=\".MushafWidgetProvider\"
-            android:exported=\"true\">
+# Widget receivers and the playback service. These are ALWAYS written as fully-qualified
+# class names: the app namespace is com.ahmad.mushaf.trial while the classes live in
+# com.ahmad.mushaf, so a leading dot resolved to a class that does not exist and Android
+# could never deliver APPWIDGET_UPDATE to the widget (the widget stayed on its static card).
+# The block is removed and re-inserted so repeated runs cannot stack duplicates.
+WIDGET_BLOCK = """        <receiver
+            android:name="com.ahmad.mushaf.MushafWidgetProvider"
+            android:exported="true">
             <intent-filter>
-                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />
-                <action android:name=\"com.ahmad.mushaf.WIDGET_DAILY_UPDATE\" />
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ahmad.mushaf.WIDGET_DAILY_UPDATE" />
             </intent-filter>
-            <meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_ayah_info\" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ayah_info" />
         </receiver>
         <receiver
-            android:name=\".PrayerWidgetProvider\"
-            android:exported=\"true\">
+            android:name="com.ahmad.mushaf.PrayerWidgetProvider"
+            android:exported="true">
             <intent-filter>
-                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />
-                <action android:name=\"com.ahmad.mushaf.PRAYER_WIDGET_DAILY_UPDATE\" />
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ahmad.mushaf.PRAYER_WIDGET_DAILY_UPDATE" />
             </intent-filter>
-            <meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_prayer_info\" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_info" />
         </receiver>
+        <service
+            android:name="com.ahmad.mushaf.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="true" />
 """
-if "android:name=\".PrayerWidgetProvider\"" not in text:
-    text = text.replace("</application>", receivers + "    </application>", 1)
-service = """        <service
-            android:name=\".PlaybackService\"
-            android:exported=\"false\"
-            android:foregroundServiceType=\"mediaPlayback\"
-            android:stopWithTask=\"true\" />
-"""
-if "android:name=\".PlaybackService\"" not in text:
-    text = text.replace("</application>", service + "    </application>", 1)
+MANAGED = [
+    re.compile(r"\s*<receiver[^>]*?(?:MushafWidgetProvider|PrayerWidgetProvider)[^>]*>.*?</receiver>", re.S),
+    re.compile(r"\s*<service[^>]*?PlaybackService[^>]*?/>", re.S),
+]
+for pat in MANAGED:
+    text = pat.sub("", text)
+text = text.replace("</application>", WIDGET_BLOCK + "    </application>", 1)
+manifest.write_text(text)
 # Android 11+ package visibility for SpeechRecognizer.isRecognitionAvailable.
 if 'android.speech.RecognitionService' not in text:
     query = '        <intent><action android:name="android.speech.RecognitionService" /></intent>\n'

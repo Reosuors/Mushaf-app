@@ -1,5 +1,6 @@
 package com.ahmad.mushaf;
 
+
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -113,8 +114,13 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     }
 
     /** 0 = small, 1 = medium, 2 = large — from the size the launcher gives this widget (updates on resize). */
+    static int forceSize = -1; // render-test hook
+
     static int sizeClass(AppWidgetManager mgr, int id) {
-        Bundle o = mgr.getAppWidgetOptions(id);
+        if (forceSize >= 0) return forceSize;
+        Bundle o;
+        try { o = mgr.getAppWidgetOptions(id); } catch (Throwable t) { o = new Bundle(); }
+        if (o == null) o = new Bundle();
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
         int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
         if (h < 150 || w < 180) return 0;
@@ -122,13 +128,12 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return 2;
     }
 
-    static void render(Context context, AppWidgetManager mgr, int id) {
+    static RemoteViews build(Context context, AppWidgetManager mgr, int id) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int size = sizeClass(mgr, id);
         int layout = size == 0 ? R.layout.widget_prayer_small : size == 1 ? R.layout.widget_prayer : R.layout.widget_prayer_large;
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         int accent = WidgetTheme.accent(context);
-        v.setImageViewBitmap(R.id.widget_bg, WidgetTheme.glassBitmap(context, 480, 320));
         String city = p.getString("city", "");
         v.setTextViewText(R.id.p_city, city.length() > 0 ? city : "\u0627\u0641\u062A\u062D \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0648\u0627\u062E\u062A\u0631 \u0645\u062F\u064A\u0646\u062A\u0643");
 
@@ -158,11 +163,14 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.p_next_name, "\u0645\u0648\u0627\u0642\u064A\u062A \u0627\u0644\u0635\u0644\u0627\u0629");
             v.setTextViewText(R.id.p_next_time, "--:--");
         }
-        if (size > 0) {
-            for (int i = 0; i < 5; i++) {
-                v.setTextViewText(ROW_IDS[i], NAMES_AR[i] + "\n" + (times[i].length() > 0 ? times[i] : "--:--"));
-                v.setTextColor(ROW_IDS[i], i == next ? accent : TEXT);
-            }
+        // every layout carries the five tiles, so the times are always written into them
+        for (int i = 0; i < 5; i++) {
+            v.setTextViewText(ROW_IDS[i], NAMES_AR[i] + "\n" + (times[i].length() > 0 ? times[i] : "--:--"));
+            v.setTextColor(ROW_IDS[i], i == next ? accent : TEXT);
+            // his own tile art; the glowing tile follows the next prayer instead of sitting on a fixed slot
+            // the glow ring only where the tiles are tall enough to hold it (medium and large);
+            // in the smallest layout the gold text marks the next prayer, as before
+            if (size > 0) v.setInt(ROW_IDS[i], "setBackgroundResource", i == next ? R.drawable.wg_tile_glow : android.R.color.transparent);
         }
         if (stale && size == 2) v.setTextViewText(R.id.p_city, city + " \u00B7 \u2026");
 
@@ -170,7 +178,33 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("open_section", "prayer");
         v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 8000 + id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        mgr.updateAppWidget(id, v);
+        return v;
+    }
+
+    /** The launcher gets the views; the text lives in real TextViews so a failure can never blank them. */
+    static void render(Context context, AppWidgetManager mgr, int id) {
+        try {
+            mgr.updateAppWidget(id, build(context, mgr, id));
+        } catch (Throwable t) {
+            android.util.Log.w("MushafWidget", "prayer update failed", t);
+            try { mgr.updateAppWidget(id, safe(context, id, t)); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** If the full layout fails on a device, still show the real data, and say what broke. */
+    static RemoteViews safe(Context context, int id, Throwable t) {
+        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_prayer);
+        String msg = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+        v.setTextViewText(R.id.p_city, "\u26A0 " + (msg.length() > 60 ? msg.substring(0, 60) : msg));
+        String[] times = new String[5];
+        try {
+            JSONObject j = new JSONObject(p.getString("timings", "{}"));
+            for (int i = 0; i < 5; i++) times[i] = j.optString(KEYS[i], "--:--");
+        } catch (Exception e) { for (int i = 0; i < 5; i++) times[i] = "--:--"; }
+        for (int i = 0; i < 5; i++) v.setTextViewText(ROW_IDS[i], NAMES_AR[i] + "\n" + times[i]);
+        v.setTextViewText(R.id.p_next_name, p.getString("city", ""));
+        return v;
     }
 
     private static PendingIntent refreshIntent(Context context) {
