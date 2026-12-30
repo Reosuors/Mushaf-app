@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths-ignore:
+      - 'public/privacy/**'
       - '**.md'
       - 'android-widget/**'
   workflow_dispatch:

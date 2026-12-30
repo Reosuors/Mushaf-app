@@ -9,6 +9,12 @@ stage=$(mktemp -d); trap 'rm -rf -- "$stage"' EXIT
 cp "$FILE" "$stage/$NAME"
 current=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
 if [[ "$current" =~ ^v1\.0\.([0-9]+)$ ]] && (( 10#${VERSION##*.} <= 10#${BASH_REMATCH[1]} )); then
+  # Same version as the published latest: a later commit that does not bump .release-version must not
+  # create or touch a release. Older version: refuse, that would roll the download page backwards.
+  if (( 10#${VERSION##*.} == 10#${BASH_REMATCH[1]} )); then
+    echo "v$VERSION is already the published latest; nothing to publish for this commit."
+    exit 0
+  fi
   echo 'Will not change a latest or older release.' >&2; exit 1
 fi
 for attempt in 1 2 3 4 5; do
@@ -17,7 +23,14 @@ for attempt in 1 2 3 4 5; do
   sleep "$((attempt * 3))"
 done
 own_sha=$(gh release view "$TAG" --json targetCommitish -q .targetCommitish)
-[[ "$own_sha" == "$GITHUB_SHA" ]] || { echo 'Existing release has another commit; stopping.' >&2; exit 1; }
+if [[ "$own_sha" != "$GITHUB_SHA" ]]; then
+  # Already published from an earlier commit at this same version: leave it alone instead of failing the build.
+  if [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" == "false" ]]; then
+    echo "v$VERSION is already published from $own_sha; nothing to do."
+    exit 0
+  fi
+  echo 'Existing release has another commit; stopping.' >&2; exit 1
+fi
 gh release upload "$TAG" "$stage/$NAME#Mushaf $VERSION" --clobber
 if gh release view "$TAG" --json assets | jq -e --arg label "Mushaf $VERSION" '
   [.assets[] | select(.label == $label and .size > 0 and .state == "uploaded") | .name] as $names

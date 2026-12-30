@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths-ignore:
+      - 'public/privacy/**'
       - 'electron/**'
       - '.github/workflows/build-desktop.yml'
       - '**.md'
