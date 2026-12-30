@@ -37,7 +37,7 @@ if "WidgetBridgePlugin" not in text:
     )
     text = text.replace(
         "import com.getcapacitor.BridgeActivity;",
-        "import com.getcapacitor.BridgeActivity;\n\nimport com.ahmad.mushaf.WidgetBridgePlugin;\nimport com.ahmad.mushaf.PlayBillingPlugin;\nimport com.ahmad.mushaf.AudioServicePlugin;",
+        "import com.getcapacitor.BridgeActivity;\n\nimport com.ahmad.mushaf.WidgetBridgePlugin;\nimport com.ahmad.mushaf.PlayBillingPlugin;\nimport com.ahmad.mushaf.AudioServicePlugin;\nimport com.ahmad.mushaf.SpeechPlugin;",
         1,
     )
     text = text.replace(
@@ -52,6 +52,11 @@ if "WidgetBridgePlugin" not in text:
         "    }",
         1,
     )
+if "registerPlugin(SpeechPlugin.class);" not in text:
+    marker = "        super.onCreate(savedInstanceState);"
+    if marker not in text:
+        raise RuntimeError("Couldn't register the speech plugin in MainActivity")
+    text = text.replace(marker, "        registerPlugin(SpeechPlugin.class);\n" + marker, 1)
 if "registerPlugin(RecitePlugin.class);" not in text:
     marker = "        super.onCreate(savedInstanceState);"
     if marker not in text:
@@ -82,7 +87,7 @@ if "com.android.vending.BILLING" not in text:
     text = text[:start] + "\n    <uses-permission android:name=\"com.android.vending.BILLING\" />\n" + text[start:]
 
 # Widget receivers and the playback service. These are ALWAYS written as fully-qualified
-# class names: the app namespace is com.ahmad.mushaf.trial while the classes live in
+# class names: the app namespace is com.ahmad.mushaf while the classes live in
 # com.ahmad.mushaf, so a leading dot resolved to a class that does not exist and Android
 # could never deliver APPWIDGET_UPDATE to the widget (the widget stayed on its static card).
 # The block is removed and re-inserted so repeated runs cannot stack duplicates.

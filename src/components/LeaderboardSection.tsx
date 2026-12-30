@@ -1,9 +1,19 @@
 import { useFeaturePaused } from '../utils/featureStatus';
 import React, { useEffect, useRef, useState } from 'react';
-import { Trophy, Medal, RefreshCw, Loader2, Camera, Crown, WifiOff } from 'lucide-react';
+import { Trophy, Medal, RefreshCw, Loader2, Camera, Crown, WifiOff, Share2, Download } from 'lucide-react';
 import { loadReadingProgress, calculateTotalReadAyahsCount } from '../utils/readingProgress';
 import { toArabicDigits } from '../utils/quranText';
 import { DEPLOYED_LEADERBOARD_URL } from '../data/leaderboardEndpoint';
+import khatCrown from '../assets/khat/crown.png';
+import khatTrophy from '../assets/khat/trophy.png';
+import khatPed1 from '../assets/khat/ped1.png';
+import khatPed2 from '../assets/khat/ped2.png';
+import khatPed3 from '../assets/khat/ped3.png';
+import khatMedal1 from '../assets/khat/medal1.png';
+import khatMedal2 from '../assets/khat/medal2.png';
+import khatMedal3 from '../assets/khat/medal3.png';
+const KHAT_PED = [khatPed1, khatPed2, khatPed3];
+const KHAT_MEDAL = [khatMedal1, khatMedal2, khatMedal3];
 
 const fixtureBuild = import.meta.env.MODE === 'moderation-stage';
 const BOARD_API = (fixtureBuild ? import.meta.env.VITE_LEADERBOARD_URL || ''
@@ -103,6 +113,7 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
   const [savedMsg, setSavedMsg] = useState('');
   const [consent, setConsent] = useState(false);
   const [published, setPublished] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const postingPaused=useFeaturePaused('board_publishing');
   const [moderated, setModerated] = useState(false);
   const [terms, setTerms] = useState<number | null>(null);
@@ -197,7 +208,10 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
     finally { setSaving(false); }
   };
 
-  const filteredEntries = entries.filter(e => !e.id || !blocked.includes(e.id));
+  const filteredEntries = entries
+    .filter(e => !e.id || !blocked.includes(e.id))
+    .slice()
+    .sort((a, b) => (b.khatmas - a.khatmas) || (b.ayahs - a.ayahs));
   const updateBlock = (id: string, shouldBlock: boolean) => {
     if (!VALID_ID.test(id)) return;
     const next = shouldBlock ? [...new Set([...blocked, id])].slice(-2000) : blocked.filter(x => x !== id);
@@ -221,37 +235,70 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
     finally { setFlagBusy(false); }
   };
 
+  const myRank = filteredEntries.findIndex(e => e.mine) + 1;
+  const visible = showAll ? filteredEntries : filteredEntries.slice(0, 5);
+
   return (
-    <div className="max-w-2xl mx-auto p-3 sm:p-5 pb-28 flex flex-col gap-3 animate-fade-in" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="bg-[var(--bg2)]/80 backdrop-blur-xl border border-[var(--gold)]/25 rounded-2xl p-4 relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(70% 90% at 50% 0%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 70%)' }} />
-        <h2 className="text-lg font-bold text-[var(--gold2)] font-amiri relative flex items-center gap-2">
-          <Trophy className="w-5 h-5" /> {isRtl ? 'لوحة الختمات' : 'Khatma leaderboard'}
-        </h2>
-        <p className="text-[0.78rem] text-[var(--text2)] mt-1 leading-relaxed relative">
-          {isRtl
-            ? 'لائحة الختمات المشتركة. الأرقام من جهاز صاحب البطاقة، وما منتحقق منها بشكل مستقل.'
-            : 'Community khatmas. Reading counts come from each person’s device and aren’t independently verified.'}
-        </p>
+    <div className="max-w-2xl mx-auto p-3 sm:p-5 pb-28 flex flex-col gap-3 animate-fade-in khat-wrap" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="khat-head">
+        <span className="khat-head-badge"><img src={khatTrophy} alt="" /></span>
+        <div className="khat-head-text">
+          <h2 className="khat-title">{isRtl ? 'لوحة الختمات' : 'Khatma leaderboard'}</h2>
+          <p className="khat-sub">
+            {isRtl
+              ? 'لائحة الختمات المشتركة. الأرقام من جهاز صاحب البطاقة، وما منتحقق منها بشكل مستقل.'
+              : 'Community khatmas. Reading counts come from each person’s device and aren’t independently verified.'}
+          </p>
+        </div>
+      {state === 'ready' && filteredEntries.length > 0 && (
+        <div className="khat-podium" dir="ltr">
+          {[2, 1, 3].map((pos) => {
+            const e = filteredEntries[pos - 1];
+            if (!e) return <div key={pos} className="khat-pod khat-pod-empty" />;
+            return (
+              <div key={pos} className={`khat-pod khat-pod-${pos}`}>
+                {pos === 1 && <img className="khat-crown" src={khatCrown} alt="" />}
+                <div className={`khat-ava khat-ava-${pos}`}>
+                  {e.photo ? <img src={e.photo} alt="" /> : <span>{e.name.trim().charAt(0)}</span>}
+                </div>
+                <p className="khat-pod-name">
+                  <span>{e.name}</span>
+                  <img className={`khat-pod-medal khat-pod-medal-${pos}`} src={KHAT_MEDAL[pos - 1]} alt="" />
+                </p>
+                <p className="khat-pod-meta">{num(e.khatmas)} {isRtl ? 'ختمة' : 'khatmas'}</p>
+                <p className="khat-pod-meta khat-pod-ayah">{num(e.ayahs)} {isRtl ? 'آية مقروءة' : 'ayahs'}</p>
+                <img className={`khat-base khat-base-${pos}`} src={KHAT_PED[pos - 1]} alt="" />
+              </div>
+            );
+          })}
+        </div>
+      )}
       </div>
 
-      {/* Register / update my card */}
-      <div className="bg-[var(--bg2)]/70 backdrop-blur-lg border border-[var(--border2)] rounded-2xl p-4">
-        <h3 className="text-sm font-bold text-[var(--gold)] mb-2">{isRtl ? 'سجّل اسمي' : 'Register my name'}</h3>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="w-16 h-16 rounded-2xl border-2 border-dashed border-[var(--gold)]/40 bg-[var(--bg3)] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:border-[var(--gold)]/70 transition-all"
-            aria-label={isRtl ? 'اختر صورة' : 'Pick a photo'}
-          >
-            {form.photo ? (
-              <img src={form.photo} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <Camera className="w-6 h-6 text-[var(--gold)]/70" />
-            )}
+      <div className="khat-rank">
+        <div className="khat-rank-ava">
+          {form.photo ? <img src={form.photo} alt="" /> : <span className="khat-rank-ph" />}
+          <button type="button" className="khat-rank-cam" onClick={() => fileRef.current?.click()} aria-label={isRtl ? 'اختر صورة' : 'Pick a photo'}>
+            <Camera className="w-3 h-3" />
           </button>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+        </div>
+        <div className="khat-rank-main">
+          <span className="khat-rank-label">{isRtl ? 'ترتيبك' : 'Your rank'}</span>
+          <p className="khat-rank-name">{form.name.trim() || (isRtl ? 'اسمك هنا' : 'Your name here')}</p>
+          <p className="khat-rank-meta">{num(myKhatmas)} {isRtl ? 'ختمة' : 'khatmas'} • {num(myAyahs)} {isRtl ? 'آية مقروءة' : 'ayahs read'}</p>
+        </div>
+        <div className="khat-rank-side">
+          <span className="khat-rank-num">{myRank > 0 ? num(myRank) : '—'}</span>
+          <span className="khat-rank-cap">{isRtl ? 'ترتيب الحالي' : 'current'}</span>
+        </div>
+      </div>
+
+      <div className="khat-form">
+        <div className="khat-form-head">
+          <h3 className="khat-form-title">{isRtl ? 'سجل اسمي' : 'Register my name'}</h3>
+          <span className="khat-spark">✦</span>
+        </div>
+        <div className="khat-form-row">
           <input
             value={form.name}
             onChange={(e) => {
@@ -262,15 +309,25 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
             maxLength={40}
             aria-label={isRtl ? 'اسم العرض' : 'Display name'}
             placeholder={isRtl ? 'اسم عرض أو لقب' : 'Display name or nickname'}
-            className="flex-1 bg-[var(--bg3)] border border-[var(--border2)] rounded-xl px-3 py-2.5 text-sm text-[var(--text)] focus:outline-none focus:border-[var(--gold)]/60"
+            className="khat-input"
           />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="khat-cam"
+            aria-label={isRtl ? 'اختر صورة' : 'Pick a photo'}
+          >
+            {form.photo ? <img src={form.photo} alt="" /> : <Camera className="w-5 h-5" />}
+            <span className="khat-cam-plus">+</span>
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
         </div>
-        <div className="flex items-center justify-between mt-3 gap-2 flex-wrap">
-          <p className="text-[0.72rem] text-[var(--text3)]">
-            {isRtl ? `ختماتك: ${num(myKhatmas)} · آيات مقروءة: ${num(myAyahs)}` : `Your khatmas: ${myKhatmas} · Ayahs read: ${myAyahs}`}
-          </p>
+        <div className="khat-stats">
+          <span>{isRtl ? 'آيات مقروءة' : 'Ayahs read'}: <b>{num(myAyahs)}</b></span>
+          <i className="khat-stats-sep" />
+          <span>{isRtl ? 'ختماتك' : 'Your khatmas'}: <b>{num(myKhatmas)}</b></span>
         </div>
-        {form.photo && <button type="button" className="text-xs text-[var(--gold2)] py-2" onClick={() => { setForm(v => ({ ...v, photo: null })); setConsent(false); }}>{isRtl ? 'إزالة الصورة' : 'Remove photo'}</button>}
+        {form.photo && <button type="button" className="khat-remove-photo" onClick={() => { setForm(v => ({ ...v, photo: null })); setConsent(false); }}>{isRtl ? 'إزالة الصورة' : 'Remove photo'}</button>}
         {moderated && <div className="space-y-2 my-3 p-3 rounded-xl border border-[var(--border2)]">
           <details><summary className="cursor-pointer font-semibold text-xs text-[var(--gold2)]">{isRtl ? 'شروط لوحة الختمات' : 'Leaderboard rules'}</summary>
             <p className="mt-2 text-xs text-[var(--text2)] leading-relaxed">{isRtl ? 'انشر باسم وصورة مسموح لك تستخدمهم. ممنوع الإساءة، الكراهية، الصور الجنسية أو العنيفة، انتحال الآخرين، كشف معلوماتهم الخاصة، الاحتيال أو الإزعاج. يراجع المشرف البطاقات وقد يشيل المحتوى أو يمنع النشر. فيك تبلّغ عن أي بطاقة وتحظر صاحبها على جهازك، أو تشيل بطاقتك أنت. الأرقام ما بنتحقق منها بشكل مستقل.' : 'Use a display name and photo you have permission to share. Harassment, hate, sexual or graphic content, impersonation, sharing private information, scams and spam are prohibited. Cards are reviewed; the moderator can remove content or prevent publishing. You can report any card, block its publisher on this device, or remove your own card. Reading counts are self-reported.'}</p>
@@ -285,10 +342,10 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} disabled={state !== 'ready' || saving} />
           {isRtl ? 'بوافق يننشر اسم العرض والصورة (إن وُجدت) وعدد الختمات والآيات بلوحة مفتوحة للجميع.' : 'I agree that anyone can see my display name, optional photo, and reading counts on the shared board.'}
         </label>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={saveLocal} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs font-bold">{isRtl ? 'حفظ على الجهاز' : 'Save on this device'}</button>
-          <button type="button" onClick={submit} disabled={saving || postingPaused || !consent || form.name.trim().length < 2 || state !== 'ready' || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))} className="rounded-xl bg-[var(--gold)] text-black px-3 py-2 text-xs font-bold disabled:opacity-40">{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
-          {published && <button type="button" onClick={remove} disabled={saving} className="rounded-xl border border-[var(--border2)] px-3 py-2 text-xs">{isRtl ? 'إزالة بطاقتي من اللوحة' : 'Remove my public card'}</button>}
+        <div className="khat-btns">
+          <button type="button" onClick={submit} disabled={saving || postingPaused || !consent || form.name.trim().length < 2 || state !== 'ready' || submission === 'banned' || (moderated && (!termsAccepted || terms !== TERMS_VERSION))} className="khat-btn khat-btn-gold"><Share2 className="w-3.5 h-3.5" />{isRtl ? 'نشر باللوحة' : 'Publish to the board'}</button>
+          <button type="button" onClick={saveLocal} disabled={saving} className="khat-btn khat-btn-ghost"><Download className="w-3.5 h-3.5" />{isRtl ? 'حفظ على الجهاز' : 'Save on this device'}</button>
+          {published && <button type="button" onClick={remove} disabled={saving} className="khat-btn khat-btn-ghost">{isRtl ? 'إزالة بطاقتي من اللوحة' : 'Remove my public card'}</button>}
         </div>
         {savedMsg && <p role="status" className="text-xs text-[var(--text2)] mt-2">{savedMsg}</p>}
       </div>
@@ -307,7 +364,6 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
         <div className="flex gap-3 text-xs"><button disabled={flagBusy} type="button" onClick={sendFlag} className="bg-[var(--gold)] text-black rounded-md px-3 py-2 font-semibold">{isRtl ? 'إرسال البلاغ' : 'Send report'}</button><button disabled={flagBusy} type="button" onClick={()=>setFlag(null)}>{isRtl ? 'إلغاء' : 'Cancel'}</button></div>
       </section>}
 
-      {/* Board */}
       {state === 'loading' && (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-[var(--text3)]">
           <Loader2 className="w-4 h-4 animate-spin" /> {isRtl ? 'جاري التحميل…' : 'Loading…'}
@@ -332,54 +388,37 @@ export const LeaderboardSection: React.FC<{ lang: string }> = ({ lang }) => {
       {(state === 'ready') && filteredEntries.length === 0 && (
         <p className="text-center text-[0.8rem] text-[var(--text3)] py-6">{isRtl ? 'لسا ما حدا سجّل — كون أول واحد! 🌟' : 'Nobody registered yet — be the first! 🌟'}</p>
       )}
-      {(state === 'ready') &&
-        filteredEntries.map((e, i) => {
-          const rank = i + 1;
-          return (
-            <div
-              key={e.id || e.name + i}
-              className={`flex flex-wrap items-center gap-3 rounded-2xl border p-3 backdrop-blur-lg transition-all ${
-                rank === 1
-                  ? 'bg-gradient-to-l from-[var(--gold)]/18 to-[var(--bg2)]/80 border-[var(--gold)]/50'
-                  : 'bg-[var(--bg2)]/70 border-[var(--border2)]'
-              }`}
-            >
-              <div className="w-8 text-center shrink-0 flex flex-col items-center">
-                <span className={`text-sm font-bold ${rank <= 3 ? 'text-[var(--gold2)]' : 'text-[var(--text3)]'}`}>{num(rank)}</span>
-                <MedalIcon rank={rank} />
-              </div>
-              {e.photo ? (
-                <img src={e.photo} alt="" className="w-11 h-11 rounded-xl object-cover border border-[var(--border2)] shrink-0" loading="lazy" />
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-[var(--bg3)] border border-[var(--border2)] flex items-center justify-center text-[var(--gold)]/60 font-amiri text-lg shrink-0">
-                  {e.name.trim().charAt(0)}
+      {(state === 'ready') && filteredEntries.length > 0 && (
+        <div className="khat-list">
+          {filteredEntries.length > 5 && !showAll && (
+            <button type="button" className="khat-more" onClick={() => setShowAll(true)}>
+              <RefreshCw className="w-3.5 h-3.5" /> {isRtl ? 'المزيد' : 'More'}
+            </button>
+          )}
+          <div className="khat-list-head">
+            <span className="khat-list-title">{isRtl ? 'الترتيب' : 'Ranking'}</span>
+            <button type="button" onClick={load} className="khat-list-refresh"><RefreshCw className="w-3.5 h-3.5" /> {isRtl ? 'تحديث' : 'Refresh'}</button>
+          </div>
+          {visible.map((e, i) => {
+            const rank = i + 1;
+            return (
+              <div key={e.id || e.name + i} className={`khat-row ${rank <= 3 ? 'khat-row-top' : ''}`}>
+                <div className={`khat-row-ava khat-row-ava-${rank <= 3 ? rank : 0}`}>
+                  {e.photo ? <img src={e.photo} alt="" loading="lazy" /> : <span>{e.name.trim().charAt(0)}</span>}
                 </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-[var(--text)] truncate">{e.name}</p>
-                <p className="text-[0.68rem] text-[var(--text3)]">
-                  {isRtl ? `${num(e.ayahs)} آية مقروءة` : `${e.ayahs} ayahs read`}
-                </p>
+                <p className="khat-row-name">{e.name}</p>
+                <p className="khat-row-meta">{num(e.khatmas)} {isRtl ? 'ختمة' : 'k'} • {num(e.ayahs)} {isRtl ? 'آية' : 'a'}</p>
+                {rank <= 3
+                  ? <img className={`khat-row-shield khat-row-shield-${rank}`} src={KHAT_MEDAL[rank - 1]} alt={num(rank)} />
+                  : <div className="khat-row-rank">{num(rank)}</div>}
+                {moderated && e.id && VALID_ID.test(e.id) && !e.mine && <div className="khat-row-acts">
+                  <button type="button" onClick={()=>{setFlagKind('entry');setFlagReason('abuse');setFlagNote('');setFlag({id:e.id!,name:e.name});}}>{isRtl ? 'إبلاغ' : 'Report'}</button>
+                  <button type="button" onClick={()=>updateBlock(e.id!,true)}>{isRtl ? 'حظر الناشر' : 'Block publisher'}</button>
+                </div>}
               </div>
-              <div className="text-center shrink-0 px-2">
-                <p className="text-base font-bold text-[var(--gold2)]">{num(e.khatmas)}</p>
-                <p className="text-[0.62rem] text-[var(--text3)]">{isRtl ? 'ختمة' : 'khatma'}</p>
-              </div>
-              {moderated && e.id && VALID_ID.test(e.id) && !e.mine && <div className="basis-full flex gap-3 text-xs text-[var(--text2)] justify-end">
-                <button type="button" className="underline py-1" onClick={()=>{setFlagKind('entry');setFlagReason('abuse');setFlagNote('');setFlag({id:e.id!,name:e.name});}}>{isRtl ? 'إبلاغ' : 'Report'}</button>
-                <button type="button" className="underline py-1" onClick={()=>updateBlock(e.id!,true)}>{isRtl ? 'حظر الناشر' : 'Block publisher'}</button>
-              </div>}
-            </div>
-          );
-        })}
-      {(state === 'ready') && (
-        <button
-          type="button"
-          onClick={load}
-          className="self-center flex items-center gap-1.5 text-[0.72rem] text-[var(--text3)] hover:text-[var(--gold2)] transition-colors cursor-pointer mt-1"
-        >
-          <RefreshCw className="w-3.5 h-3.5" /> {isRtl ? 'تحديث' : 'Refresh'}
-        </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );

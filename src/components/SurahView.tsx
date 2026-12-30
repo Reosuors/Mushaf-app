@@ -352,7 +352,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
     : String(surahInfo[lang as keyof typeof surahInfo] || surahInfo.en);
 
   return (
-    <div className="max-w-4xl mx-auto p-3 sm:p-6 pb-32 space-y-4 animate-fade-in">
+    <div className="mreader max-w-4xl mx-auto p-3 sm:p-6 pb-40 space-y-4 animate-fade-in">
       {/* Sticky Minimalist Reader Bar */}
       <div ref={readerBar} data-classic-reader-bar className="bg-[var(--bg2)]/92 backdrop-blur-xl border border-[var(--gold)]/22 rounded-2xl px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg sticky top-2 z-20">
         <div className="flex items-center gap-2">
@@ -632,7 +632,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
 
       {/* Verse-by-Verse Illuminated Manuscript Cards */}
       {!loading && !errorMsg && (
-        <div className="space-y-3">
+        <div className="verse-list space-y-3">
           {filteredAyahs.map((ayah) => {
             const isAyahActive = currentPlayingAyah === ayah.numberInSurah;
             const isBookmarked = bookmarkedAyahs.includes(ayah.numberInSurah);
@@ -748,7 +748,7 @@ export const SurahView: React.FC<SurahViewProps> = ({
                 {/* Verbatim Tanzil Uthmani Quran Text */}
                 <p
                   onClick={() => (memorizeMode ? toggleReveal(ayah.numberInSurah) : onPlayAyah(surahNumber, ayah.numberInSurah))}
-                  className={`font-quran text-[var(--text)] dir-rtl text-right select-text cursor-pointer transition-all duration-200 rounded-lg ${
+                  className={`verse-text font-quran text-[var(--text)] dir-rtl text-right select-text cursor-pointer transition-all duration-200 rounded-lg ${
                     memorizeMode && !revealedAyahs.has(ayah.numberInSurah) ? 'mem-hidden' : ''
                   }`}
                   style={{ fontSize: `${fontSize}px`, lineHeight: 2.4, fontFamily: quranFontFamily }}
@@ -820,6 +820,59 @@ export const SurahView: React.FC<SurahViewProps> = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Reader control bar, as in the picture: dark rounded bar, gold play */}
+      {!loading && !errorMsg && (
+        <div className="mreader-bar" dir={isRtl ? 'rtl' : 'ltr'}>
+          <button
+            type="button"
+            onClick={() => handleToggleBookmark(lastReadAyahNumber || initialAyahNumber)}
+            className="mr-btn"
+            aria-label={isRtl ? 'علامة مرجعية' : 'Bookmark'}
+          >
+            <Bookmark className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            disabled={surahNumber <= 1}
+            onClick={() => onNavigateSurah && onNavigateSurah(surahNumber - 1)}
+            className="mr-btn"
+            aria-label={isRtl ? 'السورة السابقة' : 'Previous surah'}
+          >
+            {isRtl ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => onPlaySurah(surahNumber)}
+            className="mr-btn mr-btn-gold"
+            aria-label={isRtl ? 'تشغيل السورة' : 'Play surah'}
+          >
+            {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
+          </button>
+          <button
+            type="button"
+            disabled={surahNumber >= 114}
+            onClick={() => onNavigateSurah && onNavigateSurah(surahNumber + 1)}
+            className="mr-btn"
+            aria-label={isRtl ? 'السورة التالية' : 'Next surah'}
+          >
+            {isRtl ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              hapticFeedback.tap();
+              const url = `${location.origin}${location.pathname}#/surah/${surahNumber}`;
+              if (navigator.share) navigator.share({ title: surahInfo.ar, url }).catch(() => {});
+              else navigator.clipboard?.writeText(url).catch(() => {});
+            }}
+            className="mr-btn"
+            aria-label={isRtl ? 'مشاركة السورة' : 'Share surah'}
+          >
+            <Share2 className="w-[18px] h-[18px]" />
+          </button>
         </div>
       )}
     </div>

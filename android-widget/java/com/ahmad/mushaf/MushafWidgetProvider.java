@@ -1,5 +1,7 @@
 package com.ahmad.mushaf;
 
+import com.ahmad.mushaf.R;
+import com.ahmad.mushaf.MainActivity;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;

@@ -1,5 +1,7 @@
 package com.ahmad.mushaf;
 
+import com.ahmad.mushaf.R;
+import com.ahmad.mushaf.MainActivity;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -167,10 +169,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         for (int i = 0; i < 5; i++) {
             v.setTextViewText(ROW_IDS[i], NAMES_AR[i] + "\n" + (times[i].length() > 0 ? times[i] : "--:--"));
             v.setTextColor(ROW_IDS[i], i == next ? accent : TEXT);
-            // his own tile art; the glowing tile follows the next prayer instead of sitting on a fixed slot
-            // the glow ring only where the tiles are tall enough to hold it (medium and large);
-            // in the smallest layout the gold text marks the next prayer, as before
-            if (size > 0) v.setInt(ROW_IDS[i], "setBackgroundResource", i == next ? R.drawable.wg_tile_glow : android.R.color.transparent);
         }
         if (stale && size == 2) v.setTextViewText(R.id.p_city, city + " \u00B7 \u2026");
 

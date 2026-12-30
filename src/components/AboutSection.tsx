@@ -8,7 +8,7 @@ interface AboutSectionProps {
 
 export const AboutSection: React.FC<AboutSectionProps> = ({ lang }) => {
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
-  const version = import.meta.env.VITE_APP_VERSION || '1.1.0';
+  const version = import.meta.env.VITE_APP_VERSION || '1.0.53';
 
   const credits = [
     {

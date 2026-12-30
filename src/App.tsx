@@ -1,4 +1,5 @@
 import { INDEX, PRACTICE, pageForVerse, pageStart, readerHash, readReaderHash, validVerse, type Edition, type ReaderRoute, type VerseRef } from './utils/readerRoutes';
+import { syncWidgetData } from './utils/widget';
 import { loadMushafDesign, type MushafDesignId } from './data/mushafDesigns';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Section, Reciter, RepeatSession, TafsirState, DesignStyleId, QuranFontId, AyahCardData } from './types';
@@ -15,6 +16,8 @@ import {
 import { TopBar } from './components/TopBar';
 import { UpdateNotice } from './components/UpdateNotice';
 import { BottomNav } from './components/BottomNav';
+import { MoreSheet } from './components/MoreSheet';
+import { LanguageSheet } from './components/LanguageSheet';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { ThemeModal } from './components/ThemeModal';
 import { TafsirModal } from './components/TafsirModal';
@@ -25,6 +28,7 @@ import { AdhanActiveBanner } from './components/AdhanActiveBanner';
 import { SidebarDashboardNav } from './components/SidebarDashboardNav';
 import { DrawerMenu } from './components/DrawerMenu';
 import { ReportFab, ReportCenter } from './components/ReportCenter';
+import { BookmarksScreen } from './components/BookmarksScreen';
 import { sectionLabelFor } from './utils/report';
 import { TopNavbarHub } from './components/TopNavbarHub';
 import { KhatmahModal } from './components/KhatmahModal';
@@ -140,8 +144,14 @@ export const App: React.FC = () => {
 
 
   // 3. Location State
-  const [city, setCity] = useState<string>(() => localStorage.getItem('mushaf_city') || 'Mecca');
-  const [country, setCountry] = useState<string>(() => localStorage.getItem('mushaf_country') || 'Saudi Arabia');
+  const [city, setCity] = useState<string>(() => localStorage.getItem('mushaf_city') || '');
+  // Keep the home-screen widget fed with the city the user picked, so it can fetch its own times
+  // even before the prayer screen has been opened in this session.
+  React.useEffect(() => {
+    const country = localStorage.getItem('mushaf_country') || '';
+    syncWidgetData({ city, country, accent: '#D4AF37' });
+  }, [city]);
+  const [country, setCountry] = useState<string>(() => localStorage.getItem('mushaf_country') || '');
 
   // 4. Reciters & Audio State
   const [reciters] = useState<Reciter[]>(RECITERS);
@@ -166,6 +176,9 @@ export const App: React.FC = () => {
   // 6. Modals & Offline
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isRepeatModalOpen, setIsRepeatModalOpen] = useState(false);
+  const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isLangSheetOpen, setIsLangSheetOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
   const [isKhatmahModalOpen, setIsKhatmahModalOpen] = useState(false);
@@ -662,6 +675,8 @@ export const App: React.FC = () => {
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
         onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
         onOpenDrawerMenu={() => setIsDrawerMenuOpen(true)}
+        onOpenLanguageSheet={() => setIsLangSheetOpen(true)}
+        compact={currentSection !== 'quran'}
         onLogoClick={() => {
           selectSection('quran');
         }}
@@ -820,6 +835,7 @@ export const App: React.FC = () => {
                   onOpenMemorizationTest={() => navigate(PRACTICE)}
                   onOpenOfflineManager={() => setIsOfflineModalOpen(true)}
                   onOpenKhatmahModal={() => setIsKhatmahModalOpen(true)}
+                  onOpenBookmarks={() => setIsBookmarksOpen(true)}
                   onOpenRepeatModal={(sn) => {
                     if (sn) openVerses(sn);
                     setIsRepeatModalOpen(true);
@@ -869,6 +885,9 @@ export const App: React.FC = () => {
         onSkipAyah={handleSkipAyah}
         playbackRate={playbackRate}
         onChangePlaybackRate={setPlaybackRate}
+        onOpenRepeat={() => setIsRepeatModalOpen(true)}
+        repeatActive={!!repeatSession}
+        repeatAyahText={activeRepeatAyahText}
         onOpenTafsir={() => {
           const sn=curSurahAudioPlaying.current, an=curAyahAudioPlaying.current;
           if (sn && an) void getDisplayAyahText(sn,an).catch(()=> '').then(text=>handleOpenTafsir(sn,an,text));
@@ -879,6 +898,48 @@ export const App: React.FC = () => {
           setIsPlaying(false);
         }}
       />
+
+      <BookmarksScreen
+        open={isBookmarksOpen}
+        onClose={() => setIsBookmarksOpen(false)}
+        lang={lang}
+        onOpenBookmark={(sn, an) => {
+          setIsBookmarksOpen(false);
+          openVerses(sn, an);
+        }}
+      />
+
+      {/* While a repeat session runs, the ayah being recited stays in front of him */}
+      {repeatSession && !repeatSession.stopped && !isRepeatModalOpen && (
+        <div
+          className="repeat-now"
+          dir="rtl"
+          role="button"
+          tabIndex={0}
+          onClick={() => setIsRepeatModalOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsRepeatModalOpen(true); }}
+        >
+          <div className="repeat-now-head">
+            <span className="repeat-now-title">
+              {['ar', 'fa', 'ur'].includes(lang) ? 'جارٍ التكرار' : 'Repeating'}
+              {' · '}
+              {SURAHS[(((repeatSession as any).curS || repeatSession.sn || repeatSession.s1 || 1) as number) - 1]?.ar}
+            </span>
+            <span className="repeat-now-count">
+              {repeatSession.rep}/{repeatSession.times}
+            </span>
+          </div>
+          {activeRepeatAyahText ? (
+            <p className="repeat-now-ayah font-quran">{activeRepeatAyahText}</p>
+          ) : (
+            <p className="repeat-now-note">
+              {repeatSession.mode === 'surah'
+                ? (['ar', 'fa', 'ur'].includes(lang) ? 'تكرار السورة كاملة — اضغط لعرض التفاصيل' : 'Repeating the whole surah — tap for details')
+                : (['ar', 'fa', 'ur'].includes(lang) ? 'جاري تحميل الآية…' : 'Loading the verse…')}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Bottom App Navigation (completely hidden if Top Navbar, Drawer Menu, or Portal Hub layout is selected) */}
       <div
@@ -900,6 +961,7 @@ export const App: React.FC = () => {
             selectSection(sec);
           }}
           lang={lang}
+          onOpenMore={() => setIsMoreOpen(true)}
         />
       </div>
 
@@ -925,6 +987,25 @@ export const App: React.FC = () => {
           setIsDrawerMenuOpen(false);
           setIsReportOpen(true);
         }}
+      />
+
+      <LanguageSheet
+        open={isLangSheetOpen}
+        onClose={() => setIsLangSheetOpen(false)}
+        lang={lang}
+        onSelectLang={(code) => setLang(code)}
+      />
+
+      <MoreSheet
+        open={isMoreOpen}
+        onClose={() => setIsMoreOpen(false)}
+        lang={lang}
+        onSelectSection={(sec) => { setIsMoreOpen(false); selectSection(sec); }}
+        onOpenMemTest={() => { setIsMoreOpen(false); navigate(PRACTICE); }}
+        onOpenSearch={() => { setIsMoreOpen(false); setIsSearchModalOpen(true); }}
+        onOpenBookmarks={() => { setIsMoreOpen(false); setIsBookmarksOpen(true); }}
+        onOpenTheme={() => { setIsMoreOpen(false); setIsThemeModalOpen(true); }}
+        onOpenOffline={() => { setIsMoreOpen(false); setIsOfflineModalOpen(true); }}
       />
 
       {/* إبلاغ عن مشكلة / بلاغاتي */}

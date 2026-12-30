@@ -12,6 +12,7 @@ import {
   Minimize2,
   LocateFixed,
   ShieldCheck,
+  RotateCw,
 } from 'lucide-react';
 
 interface QiblaCompassProps {
@@ -33,14 +34,17 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
   const ui = getUIStrings(lang);
 
-  // Effective Coordinates
-  const effectiveCoords = userCoordinates ||
-    CITY_COORDINATES[city] ||
-    CITY_COORDINATES['Mecca'] || { lat: 21.4225, lng: 39.8262 };
+  // Coordinates come from the device or the city the user chose. Without
+  // either there is nothing honest to show: no Mecca stand-in, no 0 km.
+  const effectiveCoords = userCoordinates || CITY_COORDINATES[city] || null;
+  const hasCoords = Boolean(effectiveCoords);
 
-  // Calculated values
-  const qiblaAngle = calculateQiblaDirection(effectiveCoords.lat, effectiveCoords.lng);
-  const distanceKm = calculateDistanceToKaaba(effectiveCoords.lat, effectiveCoords.lng);
+  const qiblaAngle = effectiveCoords
+    ? calculateQiblaDirection(effectiveCoords.lat, effectiveCoords.lng)
+    : null;
+  const distanceKm = effectiveCoords
+    ? calculateDistanceToKaaba(effectiveCoords.lat, effectiveCoords.lng)
+    : null;
 
   // Device orientation state
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
@@ -56,7 +60,7 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
   const currentHeading = manualHeading !== null && isManualMode ? manualHeading : deviceHeading;
 
   // Relative offset: (qiblaAngle - currentHeading + 360) % 360
-  const relativeQiblaAngle = (qiblaAngle - currentHeading + 360) % 360;
+  const relativeQiblaAngle = qiblaAngle !== null ? (qiblaAngle - currentHeading + 360) % 360 : 0;
   
   // Check if phone is aligned with Qibla (within ±3.5 degrees)
   const diffFromQibla = Math.min(
@@ -144,98 +148,76 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
   };
 
   useEffect(() => {
+    document.body.classList.add('qc-open');
+    return () => { document.body.classList.remove('qc-open'); };
+  }, []);
+
+  useEffect(() => {
     const cleanup = initOrientationListener();
     return () => cleanup && cleanup();
   }, []);
 
   return (
     <div
-      className={`bg-gradient-to-br from-[var(--bg2)] via-[var(--bg3)] to-[var(--bg2)] border transition-all duration-300 rounded-3xl p-4 sm:p-6 shadow-xl relative overflow-hidden ${
+      className={`bg-gradient-to-br from-[var(--bg2)] via-[var(--bg3)] to-[var(--bg2)] border transition-all duration-300 rounded-3xl p-3.5 sm:p-6 shadow-xl relative overflow-hidden ${
         isAligned
           ? 'border-emerald-500/80 ring-2 ring-emerald-500/40 shadow-emerald-500/20'
           : 'border-[var(--border2)]'
       }`}
     >
-      {/* Top Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div
-            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-colors ${
-              isAligned
-                ? 'bg-emerald-500 text-black shadow-md'
-                : 'bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[var(--gold)]'
-            }`}
-          >
-            <Compass className={`w-5 h-5 ${isAligned ? 'animate-spin-slow' : ''}`} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-[var(--gold2)] flex items-center gap-1.5 font-amiri text-base">
+      {/* Top row: the two clean blocks he drew, with the buttons outside them */}
+      <div className="qc-head">
+        <div className="qc-id">
+          <span className="qc-kaaba" aria-hidden="true">🕋</span>
+          <div className="qc-id-text">
+            <h3 className="qc-id-title">
               <span>{ui.qiblaTitle}</span>
               {isAligned && (
-                <span className="text-xs text-emerald-400 font-sans font-bold flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="qc-aligned">
+                  <CheckCircle2 className="w-3 h-3" />
                   {ui.qiblaFacingKaaba}
                 </span>
               )}
             </h3>
-            <p className="text-[0.68rem] text-[var(--text3)] flex items-center gap-1">
-              <MapPin className="w-3 h-3 text-[var(--gold)]" />
-              <span>
-                {city} {country ? `· ${country}` : ''}
+            <p className="qc-id-sub">
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="qc-city">
+                {city}
+                {country ? ` · ${country}` : ''}
               </span>
-              <span>· {distanceKm.toLocaleString()} {ui.qiblaKmToMecca}</span>
             </p>
+          </div>
+          <span className="qc-id-div" aria-hidden="true" />
+          <div className="qc-id-dist">
+            {distanceKm !== null ? (
+              <>
+                <span className="qc-dist-n" dir="ltr">{Math.round(distanceKm).toLocaleString()}</span>
+                <span className="qc-dist-l">{ui.qiblaKmToMecca}</span>
+              </>
+            ) : (
+              <span className="qc-dist-l">{isRtl ? 'المسافة بعد تحديد موقعك' : 'distance once your location is known'}</span>
+            )}
           </div>
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="qc-ctrls">
           <button
             onClick={() => setIsManualMode(!isManualMode)}
-            className={`p-2 rounded-xl text-xs border transition-all cursor-pointer ${
-              isManualMode
-                ? 'bg-[var(--gold)] text-black border-[var(--gold)] font-bold'
-                : 'bg-[var(--bg3)] text-[var(--text2)] border-[var(--border2)] hover:text-[var(--gold)]'
-            }`}
+            className={`qc-btn ${isManualMode ? 'qc-btn-on' : ''}`}
             title={ui.qiblaManualSim}
           >
             <Sliders className="w-3.5 h-3.5" />
           </button>
-
           {onRefreshGps && (
-            <button
-              onClick={onRefreshGps}
-              className="p-2 rounded-xl bg-[var(--bg3)] text-[var(--text2)] border border-[var(--border2)] hover:text-[var(--gold)] hover:border-[var(--gold)] text-xs transition-all cursor-pointer"
-            >
+            <button onClick={onRefreshGps} className="qc-btn" title={isRtl ? 'تحديث الموقع' : 'refresh location'}>
               <LocateFixed className="w-3.5 h-3.5" />
             </button>
           )}
-
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="p-2 rounded-xl bg-[var(--bg3)] text-[var(--text2)] border border-[var(--border2)] hover:text-[var(--gold)] text-xs transition-all cursor-pointer"
-          >
+          <button onClick={() => setIsExpanded(!isExpanded)} className="qc-btn">
             {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>
-
-      {/* iOS Sensor Permission Banner if needed */}
-      {typeof window !== 'undefined' &&
-        typeof (DeviceOrientationEvent as any)?.requestPermission === 'function' &&
-        permissionGranted === null && (
-          <div className="mb-4 p-3 rounded-2xl bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-between gap-3 text-xs">
-            <span className="text-[var(--text)] text-[0.75rem]">
-              {ui.qiblaEnableSensor}
-            </span>
-            <button
-              onClick={requestOrientationPermission}
-              className="px-3 py-1.5 bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black font-extrabold rounded-xl text-xs shadow-sm active:scale-95 cursor-pointer"
-            >
-              {ui.qiblaEnableSensor}
-            </button>
-          </div>
-        )}
 
       {/* Main Visual Animated Compass Stage */}
       <div className="flex flex-col items-center justify-center my-2 select-none relative">
@@ -250,10 +232,10 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
 
         {/* Outer Bezel & Degree Ring */}
         <div
-          className={`relative w-64 h-64 sm:w-72 sm:h-72 rounded-full border-4 transition-all duration-300 flex items-center justify-center shadow-2xl ${
+          className={`relative w-[246px] h-[246px] sm:w-[266px] sm:h-[266px] rounded-full border-2 transition-all duration-300 flex items-center justify-center ${
             isAligned
-              ? 'border-emerald-500 bg-emerald-950/20 shadow-emerald-500/30'
-              : 'border-[var(--gold)]/40 bg-[var(--bg)]/80'
+              ? 'border-emerald-500 bg-emerald-950/20 shadow-[0_0_40px_rgba(52,211,153,0.35)]'
+              : 'border-[var(--gold)]/55 bg-[var(--bg)]/85 shadow-[0_0_38px_rgba(212,175,55,0.22),inset_0_0_30px_rgba(212,175,55,0.10)]'
           }`}
         >
           {/* Top Pointer Triangle (Device Heading) */}
@@ -273,8 +255,8 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
             }}
           >
             {/* Degree Ticks */}
-            {Array.from({ length: 24 }).map((_, i) => {
-              const deg = i * 15;
+            {Array.from({ length: 72 }).map((_, i) => {
+              const deg = i * 5;
               const isMajor = deg % 90 === 0;
               const isSemiMajor = deg % 30 === 0;
               return (
@@ -310,44 +292,49 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
               W
             </div>
 
-            {/* Kaaba Direction Marker on the dial */}
+            {/* Kaaba Direction Marker on the dial: needle from the hub to a rim badge */}
             <div
-              className="absolute w-full h-full top-0 left-0 flex flex-col items-center justify-start pointer-events-none"
-              style={{ transform: `rotate(${qiblaAngle}deg)` }}
+              className="absolute w-full h-full top-0 left-0 pointer-events-none"
+              style={{ transform: `rotate(${qiblaAngle ?? 0}deg)` }}
             >
-              {/* Kaaba Target Line & Badge */}
-              <div className="flex flex-col items-center mt-3 animate-pulse">
-                <div
-                  className={`px-2 py-1 rounded-xl text-[0.65rem] font-extrabold flex items-center gap-1 shadow-lg border ${
-                    isAligned
-                      ? 'bg-emerald-500 text-black border-emerald-300 ring-2 ring-emerald-300'
-                      : 'bg-[var(--gold)] text-black border-[var(--gold2)]'
-                  }`}
-                >
-                  <span>🕋</span>
-                  <span>{ui.qiblaTitle}</span>
-                </div>
-                <div
-                  className={`w-0.5 h-10 ${
-                    isAligned ? 'bg-emerald-400' : 'bg-[var(--gold)]'
-                  }`}
-                />
+              <div
+                className="absolute left-1/2 -translate-x-1/2 bottom-1/2 origin-bottom"
+                style={{
+                  height: '44%',
+                  width: 3,
+                  background: isAligned
+                    ? 'linear-gradient(180deg, #34d399, rgba(52,211,153,.25))'
+                    : 'linear-gradient(180deg, #F0D486, rgba(212,175,55,.2))',
+                  boxShadow: '0 0 16px rgba(240,212,134,.75)',
+                }}
+              />
+              <div
+                className={`absolute left-1/2 -translate-x-1/2 -top-4 w-10 h-10 rounded-full grid place-items-center text-base border shadow-[0_0_18px_rgba(212,175,55,.45)] ${
+                  isAligned ? 'bg-emerald-500 border-emerald-300' : 'bg-[var(--bg)] border-[var(--gold)]'
+                }`}
+              >
+                <span aria-hidden="true">🕋</span>
+              </div>
+              <div
+                className="absolute left-1/2 -top-12 whitespace-nowrap px-2 py-0.5 rounded-full bg-[var(--gold)] text-black text-[0.6rem] font-extrabold shadow-md"
+                style={{ transform: `translateX(-50%) rotate(${-(qiblaAngle ?? 0)}deg)` }}
+              >
+                {ui.qiblaTitle}
               </div>
             </div>
 
             {/* Inner Decorative Islamic Dial */}
-            <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-full border border-[var(--gold)]/20 bg-[var(--bg2)]/60 flex items-center justify-center relative">
+            <div className="w-[124px] h-[124px] sm:w-[136px] sm:h-[136px] rounded-full border border-[var(--gold)]/20 bg-[var(--bg2)]/60 flex items-center justify-center relative">
               <div className="absolute inset-2 border border-[var(--gold)]/15 rotate-45 pointer-events-none" />
               <div className="absolute inset-2 border border-[var(--gold)]/15 pointer-events-none" />
 
-              {/* Center Hub */}
-              <div className="text-center z-10">
-                <div className="text-xl sm:text-2xl font-bold font-sans text-[var(--gold2)] tracking-tight">
+              {/* Center Hub: the Kaaba itself, as drawn */}
+              <div className="text-center z-10 flex flex-col items-center gap-1">
+                <span className="text-2xl leading-none" aria-hidden="true">🕋</span>
+                <span className="text-[0.55rem] font-bold text-[var(--text3)]">{isRtl ? 'مكة' : 'Mecca'}</span>
+                <span className="text-[0.6rem] font-bold text-[var(--gold2)] tabular-nums font-sans" dir="ltr">
                   {Math.round(currentHeading)}°
-                </div>
-                <div className="text-[0.65rem] font-bold text-[var(--text3)] uppercase">
-                  {getCompassHeadingLabel(currentHeading, lang)}
-                </div>
+                </span>
               </div>
             </div>
           </div>
@@ -368,41 +355,67 @@ export const QiblaCompass: React.FC<QiblaCompassProps> = ({
           </div>
         </div>
 
-        {/* Live Alignment Distance & Bearing Text */}
-        <div className="mt-4 text-center space-y-1">
-          <div className="flex items-center justify-center gap-2 text-xs">
-            <span className="text-[var(--text3)]">{ui.qiblaBearing}</span>
-            <span className="font-bold text-[var(--gold)] font-sans">
-              {Math.round(qiblaAngle)}° ({getCompassHeadingLabel(qiblaAngle, lang)})
+        {/* Bearing readout, as drawn */}
+        <div className="mt-2 w-full max-w-sm text-center space-y-1.5">
+          <div className="flex items-baseline justify-center gap-2">
+            <span className="text-sm text-[var(--text2)]">{ui.qiblaBearing}</span>
+            <span className="text-3xl font-extrabold text-[var(--gold2)] font-sans tabular-nums">
+              {qiblaAngle !== null ? `${Math.round(qiblaAngle)}°` : '—'}
             </span>
-            <span className="text-[var(--text3)]">·</span>
-            <span className="text-[var(--text3)]">{ui.qiblaDeviation}</span>
-            <span
-              className={`font-bold font-sans ${
-                isAligned ? 'text-emerald-400' : 'text-amber-400'
-              }`}
-            >
-              {Math.round(diffFromQibla)}°
+          </div>
+          {qiblaAngle !== null && (
+            <div className="text-sm text-[var(--text2)]">
+              ({getCompassHeadingLabel(qiblaAngle, lang)})
+            </div>
+          )}
+
+          <div className="flex items-center justify-center">
+            <span className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full border text-sm font-bold ${
+              isAligned ? 'border-emerald-400/60 text-emerald-300 bg-emerald-500/10' : 'border-[var(--gold)]/45 text-[var(--gold2)] bg-[var(--bg)]/60'
+            }`}>
+              <RotateCw className="w-4 h-4" />
+              <span>
+                {ui.qiblaDeviation} <span dir="ltr" className="tabular-nums">{Math.round(diffFromQibla)}°</span>
+              </span>
             </span>
           </div>
 
-          <p className="text-[0.68rem] text-[var(--text3)]">
+          <p className="text-sm text-[var(--text2)]">
             {isAligned ? (
-              <span className="text-emerald-400 font-bold">
-                ✓ {ui.qiblaCorrectDirection}
-              </span>
+              <span className="text-emerald-400 font-bold">✓ {ui.qiblaCorrectDirection}</span>
             ) : (
-              <span>
-                {isRtl
-                  ? relativeQiblaAngle > 180
-                    ? `استدر لليسار بمقدار ${Math.round(360 - relativeQiblaAngle)}°`
-                    : `استدر لليمين بمقدار ${Math.round(relativeQiblaAngle)}°`
-                  : relativeQiblaAngle > 180
-                  ? `Turn left by ${Math.round(360 - relativeQiblaAngle)}°`
-                  : `Turn right by ${Math.round(relativeQiblaAngle)}°`}
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--gold)]">→</span>
+                {isRtl ? (
+                  relativeQiblaAngle > 180 ? (
+                    <>استدر لليسار بمقدار <span dir="ltr" className="tabular-nums">{Math.round(360 - relativeQiblaAngle)}°</span></>
+                  ) : (
+                    <>استدر لليمين بمقدار <span dir="ltr" className="tabular-nums">{Math.round(relativeQiblaAngle)}°</span></>
+                  )
+                ) : relativeQiblaAngle > 180 ? (
+                  <>Turn left by <span dir="ltr" className="tabular-nums">{Math.round(360 - relativeQiblaAngle)}°</span></>
+                ) : (
+                  <>Turn right by <span dir="ltr" className="tabular-nums">{Math.round(relativeQiblaAngle)}°</span></>
+                )}
               </span>
             )}
           </p>
+
+          <button
+            type="button"
+            onClick={() => { void requestOrientationPermission(); }}
+            className="w-full max-w-xs mx-auto flex items-center justify-center gap-2 py-2.5 rounded-full bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black text-sm font-extrabold shadow-[0_10px_26px_rgba(212,175,55,0.35)] active:scale-95 transition-all cursor-pointer"
+          >
+            <Compass className="w-[18px] h-[18px]" />
+            <span>{ui.qiblaEnableSensor}</span>
+          </button>
+
+          <div className="flex items-center gap-2 p-2.5 rounded-2xl border border-[var(--border2)] bg-[var(--bg2)]/70 text-start">
+            <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center border border-[var(--gold)]/40 text-[var(--gold2)] font-extrabold">8</span>
+            <span className="text-[0.7rem] text-[var(--text2)] leading-snug">
+              {isRtl ? 'للحصول على دقة أفضل حرّك جهازك على شكل 8 للمعايرة' : 'For better accuracy, move your phone in a figure 8 to calibrate'}
+            </span>
+          </div>
         </div>
       </div>
 

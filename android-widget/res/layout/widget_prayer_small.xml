@@ -32,23 +32,23 @@
             android:baselineAligned="false">
             <TextView android:id="@+id/p_isha" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
                 android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
-                android:gravity="center_horizontal|bottom" android:paddingBottom="6dp" android:textColor="#FFF5EEDB" android:textSize="9sp" android:lineSpacingMultiplier="1.15" android:text="العشاء
+                android:gravity="center_horizontal|top" android:paddingTop="24dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="العشاء
 --:--" />
             <TextView android:id="@+id/p_maghrib" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
                 android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
-                android:gravity="center_horizontal|bottom" android:paddingBottom="6dp" android:textColor="#FFF5EEDB" android:textSize="9sp" android:lineSpacingMultiplier="1.15" android:text="المغرب
+                android:gravity="center_horizontal|top" android:paddingTop="24dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="المغرب
 --:--" />
             <TextView android:id="@+id/p_asr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
                 android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
-                android:gravity="center_horizontal|bottom" android:paddingBottom="6dp" android:textColor="#FFF5EEDB" android:textSize="9sp" android:lineSpacingMultiplier="1.15" android:text="العصر
+                android:gravity="center_horizontal|top" android:paddingTop="24dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="العصر
 --:--" />
             <TextView android:id="@+id/p_dhuhr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
                 android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
-                android:gravity="center_horizontal|bottom" android:paddingBottom="6dp" android:textColor="#FFF5EEDB" android:textSize="9sp" android:lineSpacingMultiplier="1.15" android:text="الظهر
+                android:gravity="center_horizontal|top" android:paddingTop="24dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="الظهر
 --:--" />
             <TextView android:id="@+id/p_fajr" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
                 android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@android:color/transparent"
-                android:gravity="center_horizontal|bottom" android:paddingBottom="6dp" android:textColor="#FFF5EEDB" android:textSize="9sp" android:lineSpacingMultiplier="1.15" android:text="الفجر
+                android:gravity="center_horizontal|top" android:paddingTop="24dp" android:textColor="#FFF5EEDB" android:textSize="10sp" android:lineSpacingMultiplier="1.35" android:text="الفجر
 --:--" />
         </LinearLayout>
     </RelativeLayout>

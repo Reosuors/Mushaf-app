@@ -20,7 +20,7 @@ export const ReportFab: React.FC<{ audioVisible?: boolean; onOpen: () => void }>
   return (
     <div
       id="report-fab-container"
-      style={{ bottom: audioVisible ? 'calc(var(--nav-h) + 4.75rem + 10px)' : 'calc(var(--nav-h) + 14px)' }}
+      style={{ bottom: audioVisible ? 'calc(var(--nav-h) + 4.75rem + 30px)' : 'calc(var(--nav-h) + 34px)' }}
       className="fixed left-3.5 z-30 flex items-center select-none transition-all duration-300 ease-out"
     >
       <button

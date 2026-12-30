@@ -1,5 +1,8 @@
 package com.ahmad.mushaf;
 
+import com.ahmad.mushaf.R;
+import com.ahmad.mushaf.MainActivity;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;

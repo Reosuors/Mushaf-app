@@ -14,7 +14,7 @@ export const API_BASE = (import.meta.env.DEV || import.meta.env.MODE === 'modera
   : DEPLOYED || (IS_PACKAGED_APP ? VERCEL_ORIGIN : '');
 export const REPORT_API = API_BASE + '/api/report';
 export const PLATFORM: 'web' | 'android' | 'desktop' = IS_NATIVE ? 'android' : IS_DESKTOP ? 'desktop' : 'web';
-export const APP_VERSION: string = (import.meta as any).env?.VITE_APP_VERSION || '1.1.0';
+export const APP_VERSION: string = (import.meta as any).env?.VITE_APP_VERSION || '1.0.53';
 
 export const REPORT_SECTIONS = ['القرآن', 'القارئ', 'الرقية', 'الأذكار', 'مواقيت الصلاة', 'ادعمنا', 'الويدجت', 'أخرى'];
 

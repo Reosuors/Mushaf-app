@@ -1,0 +1,18 @@
+<svg viewBox="0 0 430 932" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e5d8f"/><stop offset=".42" stop-color="#7fa8c9"/>
+      <stop offset=".58" stop-color="#b9d2e4"/><stop offset=".62" stop-color="#3d7d99"/>
+      <stop offset="1" stop-color="#0d3448"/>
+    </linearGradient>
+  </defs>
+  <rect width="430" height="932" fill="url(#sky)"/>
+  <circle cx="300" cy="372" r="46" fill="#f2dfae"/>
+  <path d="M0 470 L90 392 L175 448 L255 402 L345 462 L430 420 L430 932 L0 932 Z" fill="#2b5f7d" opacity=".55"/>
+  <path d="M0 560 L110 468 L205 540 L300 478 L430 560 L430 932 L0 932 Z" fill="#17455f" opacity=".75"/>
+  <g stroke="#cfe6f2" stroke-width="2" opacity=".5" stroke-linecap="round">
+    <path d="M238 592h64M252 610h88M232 628h52M262 646h74M246 664h44"/>
+  </g>
+  <path d="M0 700 L130 596 L235 684 L330 612 L430 692 L430 932 L0 932 Z" fill="#0a2c40"/>
+  <path d="M0 820 L150 716 L270 806 L430 726 L430 932 L0 932 Z" fill="#061e2e"/>
+</svg>

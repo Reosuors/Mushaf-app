@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { TASBIH_LIST } from '../data/tasbih';
 import { TRANSLATIONS } from '../data/translations';
 import { toArabicDigits } from '../utils/quranText';
-import { RotateCcw, Minus, Award, Smartphone } from 'lucide-react';
+import { RotateCcw, Minus, Award, Sparkles, X, Smartphone } from 'lucide-react';
 import { hapticFeedback } from '../utils/haptics';
 import { MihrabBackdrop } from './IslamicOrnaments';
+import { AZKAR } from '../data/azkar';
 
 interface TasbihSectionProps {
   lang: string;
@@ -24,8 +25,24 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
   );
   const [hapticsOn, setHapticsOn] = useState<boolean>(() => hapticFeedback.isEnabled());
   const [pulseKey, setPulseKey] = useState<number>(0);
+  const [virtueOpen, setVirtueOpen] = useState<boolean>(false);
 
   const selectedItem = TASBIH_LIST[selectedIdx] || TASBIH_LIST[0];
+
+  // The virtue the app's own adhkar give this exact dhikr (exact match only: never borrow another dhikr's virtue)
+  const normAr = (s: string) => s.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\s\u200f\u200e]/g, '');
+  const virtueEntry = (() => {
+    const key = normAr(selectedItem.text);
+    const hits: { z: string; b: string }[] = [];
+    for (const group of Object.values(AZKAR)) {
+      for (const d of group as { z: string; b?: string }[]) {
+        if (d.b && normAr(d.z).includes(key)) hits.push({ z: d.z, b: d.b });
+      }
+    }
+    hits.sort((a, b) => a.z.length - b.z.length);
+    return hits[0] || null;
+  })();
+  const virtue = virtueEntry?.b || '';
 
   const handleIncrement = () => {
     let nextCount = 0;
@@ -92,7 +109,7 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
   return (
     <div className="max-w-xl mx-auto p-3.5 sm:p-6 pb-28 space-y-5 animate-fade-in flex flex-col items-center">
       {/* Preset Dhikr Pills */}
-      <div className="w-full overflow-x-auto pb-1 flex gap-2 no-scrollbar">
+      <div className="tas-pills w-full">
         {TASBIH_LIST.map((item, idx) => (
           <button
             key={idx}
@@ -101,11 +118,7 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
               setSelectedIdx(idx);
               setTarget(item.n || 33);
             }}
-            className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
-              idx === selectedIdx
-                ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black border-[var(--gold)] shadow-md'
-                : 'bg-[var(--bg2)] text-[var(--text2)] border-[var(--border2)] hover:border-[var(--gold)]/45'
-            }`}
+            className={`tas-pill ${idx === selectedIdx ? 'tas-pill-on' : ''}`}
           >
             {item.text}
           </button>
@@ -135,27 +148,25 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
 
         <button
           onClick={handleToggleHaptics}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-            hapticsOn
-              ? 'bg-[var(--gold)]/14 border-[var(--gold)]/45 text-[var(--gold2)]'
-              : 'bg-[var(--bg2)] border-[var(--border2)] text-[var(--text3)]'
-          }`}
+          role="switch"
+          aria-checked={hapticsOn}
+          className="tas-hap"
         >
-          <Smartphone className="w-3.5 h-3.5 text-[var(--gold)]" />
-          <span className="text-[0.68rem]">
-            {isRtl ? (hapticsOn ? 'الاهتزاز مفعل' : 'بدون اهتزاز') : hapticsOn ? 'Haptics ON' : 'Haptics OFF'}
+          <Smartphone className="w-3.5 h-3.5 tas-hap-ic" />
+          <span className="tas-hap-label">
+            {isRtl ? (hapticsOn ? 'الاهتزاز مفعل' : 'الاهتزاز موقف') : hapticsOn ? 'Vibration on' : 'Vibration off'}
+          </span>
+          <span className={`tas-switch ${hapticsOn ? 'on' : ''}`} dir="ltr" aria-hidden="true">
+            <span className="tas-switch-knob" />
           </span>
         </button>
       </div>
 
       {/* Illuminated Sanctuary Counter Card */}
-      <div className="w-full relative rounded-[28px] overflow-hidden border border-[var(--gold)]/30 bg-gradient-to-b from-[var(--bg3)]/90 via-[var(--bg2)] to-[var(--bg2)] p-6 sm:p-8 flex flex-col items-center text-center shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85)]">
+      <div className="tas-card w-full relative rounded-[28px] overflow-hidden border border-[var(--gold)]/30 bg-gradient-to-b from-[var(--bg3)]/90 via-[var(--bg2)] to-[var(--bg2)] p-6 sm:p-8 flex flex-col items-center text-center shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85)]">
         <MihrabBackdrop className="opacity-75" />
 
         <div className="relative z-10 w-full flex flex-col items-center">
-          <p className="font-quran text-2xl sm:text-3xl text-[var(--gold2)] leading-relaxed dir-rtl mb-6 text-glow">
-            {selectedItem.text}
-          </p>
 
           {/* Tactile Illuminated Pearl Ring Button */}
           <div className="relative w-60 h-60 flex items-center justify-center my-1">
@@ -167,35 +178,32 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
             )}
 
             <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 240 240">
-              {/* Outer ornamental dashed ring */}
+              {/* his rings: fine outer dots, dark track, one lit arc, a thin inner line */}
+              <circle className="tas-ring-dots" cx="120" cy="120" r="114" fill="none" strokeWidth="1" strokeDasharray="3 5" />
+              <circle className="tas-ring-inner" cx="120" cy="120" r="88" fill="none" strokeWidth="1" />
+              <circle className="tas-ring-track" cx="120" cy="120" r="102" fill="none" strokeWidth="4" />
               <circle
-                cx="120"
-                cy="120"
-                r="114"
-                fill="none"
-                stroke="color-mix(in srgb, var(--gold) 18%, transparent)"
-                strokeWidth="1"
-                strokeDasharray="3 5"
-              />
-              <circle
+                className="tas-ring-prog"
                 cx="120"
                 cy="120"
                 r="102"
                 fill="none"
-                stroke="color-mix(in srgb, var(--border2) 85%, transparent)"
-                strokeWidth="7"
-              />
-              <circle
-                cx="120"
-                cy="120"
-                r="102"
-                fill="none"
-                stroke="var(--gold)"
-                strokeWidth="7"
+                strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray={circ}
                 strokeDashoffset={strokeOffset}
-                className="transition-all duration-200"
+                style={{ transition: 'stroke-dashoffset .2s' }}
+              />
+              <circle
+                className="tas-ring-deco"
+                cx="120"
+                cy="120"
+                r="102"
+                fill="none"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={`${circ * 0.13} ${circ}`}
+                transform="rotate(12 120 120)"
               />
             </svg>
 
@@ -203,22 +211,24 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
               type="button"
               onClick={handleIncrement}
               aria-label={t.tapToCount || 'اضغط للتسبيح'}
-              className="w-44 h-44 rounded-full bg-gradient-to-b from-[var(--bg3)] to-[var(--bg)] border border-[var(--gold)]/45 shadow-[inset_0_2px_18px_rgba(212,175,55,0.16),0_12px_30px_rgba(0,0,0,0.65)] hover:border-[var(--gold)] active:scale-[0.94] transition-all cursor-pointer flex flex-col items-center justify-center select-none"
+              className="tas-disc"
             >
-              <span className="font-sans text-5xl sm:text-6xl font-extrabold text-[var(--gold2)] tabular-nums leading-none tracking-tight" dir="ltr">
-                {count}
+              <span className="tas-disc-name font-quran">{selectedItem.text}</span>
+              <span className="tas-disc-num" dir="ltr">{count}</span>
+              <span className="tas-disc-goal">
+                <Award className="w-3 h-3" />
+                <span>{isRtl ? `الهدف ${target}` : `Goal ${target}`}</span>
               </span>
-              <span className="text-[0.72rem] text-[var(--text2)] mt-2 font-semibold tabular-nums">
-                {isRtl ? `الهدف ${target}` : `Goal ${target}`}
-              </span>
+              <span className="tas-disc-sep" aria-hidden="true" />
+              <span className="tas-disc-hint">{isRtl ? 'اضغط على الدائرة للتسبيح' : 'Tap the circle to count'}</span>
             </button>
           </div>
 
           {/* Cycles & Controls Row */}
-          <div className="w-full flex items-center justify-between gap-3 mt-6 pt-4 border-t border-[var(--gold)]/15">
+          <div className="tas-foot">
             <button
               onClick={handleDecrement}
-              className="w-10 h-10 rounded-xl bg-[var(--bg3)] border border-[var(--border2)] text-[var(--text2)] hover:text-[var(--gold2)] flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+              className="tas-round"
               title={isRtl ? 'إنقاص ١' : 'Decrement'}
             >
               <Minus className="w-4 h-4" />
@@ -236,14 +246,55 @@ export const TasbihSection: React.FC<TasbihSectionProps> = ({ lang }) => {
 
             <button
               onClick={handleReset}
-              className="w-10 h-10 rounded-xl bg-[var(--bg3)] border border-[var(--border2)] text-[var(--text2)] hover:text-red-400 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+              className="tas-round"
               title={isRtl ? 'تصفير العداد' : 'Reset Counter'}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
+
         </div>
       </div>
+
+      {virtue && (
+        <button className="tas-virtue-pill" onClick={() => setVirtueOpen(true)}>
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{isRtl ? 'فضل الذكر' : 'Its virtue'}</span>
+        </button>
+      )}
+
+      <div className="tas-skyline" aria-hidden="true">
+        <svg viewBox="0 0 360 180" preserveAspectRatio="none">
+          <g fill="none" stroke="rgba(246,227,168,.26)" strokeWidth="1.1">
+            <path d="M0 140V104h52c0-16 10-27 26-27s26 11 26 27h18c0-30 22-52 50-52s50 22 50 52h18c0-16 10-27 26-27s26 11 26 27h68v36z" />
+            <path d="M120 140V96h10v44zM230 140V96h10v44z" />
+            <circle cx="125" cy="92" r="7" />
+            <circle cx="235" cy="92" r="7" />
+            <path d="M125 82v-8M235 82v-8" stroke="rgba(5,7,11,.94)" strokeWidth="2" />
+            <path d="M172 74c0-5 3-8 8-8s8 3 8 8" />
+            <path d="M60 140v-14h22v14zM278 140v-14h22v14z" opacity="0.7" />
+          </g>
+          <path d="M0 104h52c0-16 10-27 26-27s26 11 26 27h18c0-30 22-52 50-52s50 22 50 52h18c0-16 10-27 26-27s26 11 26 27h68" fill="none" stroke="rgba(246,227,168,.4)" strokeWidth="1.3" />
+        </svg>
+      </div>
+
+      {virtueOpen && (
+        <div className="tas-virtue-sheet" role="dialog" aria-modal="true">
+          <div className="tas-virtue-card">
+            <div className="tas-virtue-head">
+              <span className="tas-virtue-title">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isRtl ? 'فضل الذكر' : 'Its virtue'}</span>
+              </span>
+              <button className="tas-virtue-x" onClick={() => setVirtueOpen(false)} aria-label={isRtl ? 'إغلاق' : 'Close'}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="tas-virtue-dhikr font-quran">{virtueEntry?.z || selectedItem.text}</p>
+            <p className="tas-virtue-text">{virtue}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,18 +1,33 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ASMA } from '../data/asma';
 import { AsmaItem } from '../types';
+import { TRANSLATIONS } from '../data/translations';
 import { toArabicDigits } from '../utils/quranText';
-import { Search, Volume2, X } from 'lucide-react';
-import { MihrabBackdrop, GoldDivider } from './IslamicOrnaments';
+import { Search, Play, Star, SlidersHorizontal, Hash, ArrowDownAZ } from 'lucide-react';
 
 interface AsmaSectionProps {
   lang: string;
 }
 
+/** The hijri day the header already shows, so "today" here matches it. */
+function todayHijri(): { day: number; text: string } {
+  const cached = (typeof localStorage !== 'undefined' && localStorage.getItem('cached_hijri')) || '';
+  const parts = cached.split(' ');
+  const day = parseInt(parts[0] || '', 10);
+  return { day: Number.isFinite(day) && day > 0 ? day : 1, text: parts.slice(1).join(' ') };
+}
+
 export const AsmaSection: React.FC<AsmaSectionProps> = ({ lang }) => {
+  const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
   const isRtl = lang === 'ar' || lang === 'ur' || lang === 'fa';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedName, setSelectedName] = useState<AsmaItem | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [sort, setSort] = useState<'num' | 'alpha'>('num');
+  const heroRef = useRef<HTMLDivElement | null>(null);
+
+  const hijri = todayHijri();
+  const dayName = ASMA[(hijri.day - 1) % ASMA.length] || ASMA[0];
 
   const filteredNames = ASMA.filter((item) => {
     const q = searchQuery.toLowerCase().trim();
@@ -23,7 +38,7 @@ export const AsmaSection: React.FC<AsmaSectionProps> = ({ lang }) => {
       (item.tr && item.tr.toLowerCase().includes(q)) ||
       item.n.toString() === q
     );
-  });
+  }).sort((a, b) => (sort === 'alpha' ? (a.en || '').localeCompare(b.en || '') : a.n - b.n));
 
   const handleSpeakName = (name: string) => {
     if ('speechSynthesis' in window) {
@@ -42,114 +57,133 @@ export const AsmaSection: React.FC<AsmaSectionProps> = ({ lang }) => {
     return item.meaning?.en || item.meaning?.ar || '';
   };
 
+  const hero = selectedName || dayName;
+
+  const pickName = (item: AsmaItem) => {
+    setSelectedName(item);
+    const el = heroRef.current;
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="max-w-5xl mx-auto p-3.5 sm:p-6 pb-28 space-y-4 animate-fade-in">
-      {/* Header + Search */}
-      <div className="relative rounded-[22px] overflow-hidden border border-[var(--gold)]/28 bg-[var(--bg2)] p-5 text-center shadow-md">
-        <MihrabBackdrop className="opacity-65" />
-        <div className="relative z-10 space-y-3">
-          <h2 className="font-amiri text-2xl sm:text-3xl font-bold text-[var(--gold2)]">
-            {isRtl ? 'أسماء الله الحسنى' : '99 Names of Allah'}
-          </h2>
-          <p className="text-xs text-[var(--text2)]">
-            {isRtl
-              ? 'وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا — اضغط على أي اسم للتدبر والاستماع'
-              : 'Tap any Name to reflect on its meaning and listen to its pronunciation'}
-          </p>
-          <div className="relative max-w-md mx-auto pt-1">
-            <Search className="w-4 h-4 text-[var(--gold)]/70 absolute start-3.5 top-1/2 -translate-y-1/2 mt-0.5 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isRtl ? 'ابحث في الأسماء الحسنى...' : 'Search 99 Names...'}
-              className="w-full bg-[var(--bg)]/80 border border-[var(--border2)] text-[var(--text)] placeholder:text-[var(--text3)] ps-10 pe-8 py-2.5 rounded-2xl text-xs sm:text-sm outline-none focus:border-[var(--gold)]"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute end-3 top-1/2 -translate-y-1/2 mt-0.5 text-xs text-[var(--text3)] hover:text-[var(--text)] cursor-pointer"
-              >
-                ✕
-              </button>
+    <div className="asma max-w-3xl mx-auto p-3.5 sm:p-6 pb-28 space-y-4 animate-fade-in" dir="rtl">
+      {/* His hero card: the name in its ornamented medallion, its meaning beside it */}
+      <div className="asma-hero" ref={heroRef}>
+        <span className="asma-hero-orn" aria-hidden="true">✦</span>
+
+        <div className="asma-hero-top">
+          <span className="asma-pill asma-pill-star">
+            <span>{isRtl ? 'اسم اليوم' : "Today's Name"}</span>
+            <Star className="w-3 h-3" />
+          </span>
+          <span className="asma-pill">
+            {isRtl ? `اليوم ${toArabicDigits(hijri.day)}${hijri.text ? ` • ${hijri.text}` : ''}` : `Day ${hijri.day}`}
+          </span>
+        </div>
+
+        <div className="asma-hero-body">
+          <div className="asma-hero-text">
+            <div className="asma-latin" dir="ltr">{hero.en}</div>
+            <p className="asma-meaning">{getMeaning(hero)}</p>
+            {hero.tr && hero.tr !== hero.en && (
+              <div className="asma-mean-en" dir="ltr">{hero.tr}</div>
             )}
+            <button className="asma-listen" onClick={() => handleSpeakName(hero.ar)}>
+              <span>{isRtl ? 'تدبر واستماع' : 'Reflect & Listen'}</span>
+              <Play className="w-3.5 h-3.5 fill-current" />
+            </button>
           </div>
+
+          <div className="asma-medallion">
+            <svg className="asma-medallion-art" viewBox="0 0 120 120" aria-hidden="true">
+              <g fill="none" stroke="currentColor" strokeWidth="0.6">
+                <path d="M60 8 74 32 100 24 92 50 116 60 92 70 100 96 74 88 60 112 46 88 20 96 28 70 4 60 28 50 20 24 46 32Z" />
+                <path d="M60 20 84 60 60 100 36 60Z" />
+                <circle cx="60" cy="60" r="26" strokeDasharray="2 4" />
+              </g>
+            </svg>
+            <span className="asma-medallion-name font-quran">{hero.ar}</span>
+          </div>
+        </div>
+
+        <span className="asma-wave" aria-hidden="true" />
+      </div>
+
+      {/* His search row, with a working sort control */}
+      <div className="asma-search">
+        <button
+          type="button"
+          className={`asma-filter ${sortOpen ? 'asma-filter-on' : ''}`}
+          onClick={() => setSortOpen((v) => !v)}
+          aria-label={isRtl ? 'ترتيب الأسماء' : 'Sort the names'}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+        </button>
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-[var(--gold)]/70 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.asmaSearchPh}
+            className="w-full bg-[var(--bg)]/80 border border-[var(--border2)] text-[var(--text)] placeholder:text-[var(--text3)] ps-10 pe-8 py-2.5 rounded-2xl text-xs sm:text-sm outline-none focus:border-[var(--gold)]"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text3)] hover:text-[var(--text)] cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Illuminated Medallion Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+      {sortOpen && (
+        <div className="asma-sort">
+          <button className={`asma-sort-btn ${sort === 'num' ? 'on' : ''}`} onClick={() => { setSort('num'); setSortOpen(false); }}>
+            <Hash className="w-3.5 h-3.5" />
+            <span>{isRtl ? toArabicDigits(99) : '99'}</span>
+          </button>
+          <button className={`asma-sort-btn ${sort === 'alpha' ? 'on' : ''}`} onClick={() => { setSort('alpha'); setSortOpen(false); }}>
+            <ArrowDownAZ className="w-3.5 h-3.5" />
+            <span>A–Z</span>
+          </button>
+        </div>
+      )}
+
+      {/* His section line: the title with its underline, the hint, and how many */}
+      <div className="asma-sec">
+        <div className="asma-sec-title">
+          <span className="asma-sec-head">{isRtl ? 'جميع الأسماء' : 'All the Names'}</span>
+          <span className="asma-sec-sub">{isRtl ? 'اضغط على أي اسم للتدبر والاستماع' : 'Tap any Name to reflect on its meaning'}</span>
+        </div>
+        <span className="asma-pill asma-pill-star">
+          <span>{isRtl ? `${toArabicDigits(ASMA.length)} اسمًا` : `${ASMA.length} names`}</span>
+          <Star className="w-3 h-3" />
+        </span>
+      </div>
+
+      {/* His two-column name cards */}
+      <div className="asma-grid">
         {filteredNames.map((item) => (
-          <div
+          <button
             key={item.n}
-            onClick={() => setSelectedName(item)}
-            className="bg-[var(--bg2)] border border-[var(--border2)] hover:border-[var(--gold)]/55 rounded-[22px] p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 hover:-translate-y-0.5 group active:scale-[0.97] relative overflow-hidden"
+            onClick={() => pickName(item)}
+            className={`asma-card ${hero.n === item.n ? 'asma-card-on' : ''}`}
           >
-            <span className="absolute top-3 start-3 text-[0.62rem] font-amiri font-bold text-[var(--gold)]/65">
-              {isRtl ? toArabicDigits(item.n) : `#${item.n}`}
-            </span>
-
-            <div className="font-quran text-2xl sm:text-3xl text-[var(--gold2)] group-hover:text-[var(--gold3)] group-hover:scale-105 transition-all my-2.5 dir-rtl">
-              {item.ar}
-            </div>
-
-            <div className="text-xs font-bold text-[var(--text)] truncate max-w-full">
-              {item.en}
-            </div>
-            <div className="text-[0.68rem] text-[var(--text3)] mt-0.5 truncate max-w-full">
-              {item.tr || item.meaning?.en}
-            </div>
-          </div>
+            <span className="asma-num">{isRtl ? toArabicDigits(item.n) : item.n}</span>
+            <span className="asma-ar font-quran">{item.ar}</span>
+            <span className="asma-en" dir="ltr">{item.en}</span>
+            <span className="asma-tr" dir="ltr">{item.tr}</span>
+            <span className="asma-chev" aria-hidden="true">‹</span>
+          </button>
         ))}
       </div>
 
-      {/* Reflection Sheet Modal */}
-      {selectedName && (
-        <div
-          onClick={() => setSelectedName(null)}
-          className="fixed inset-0 z-[800] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-[var(--bg2)] border-t sm:border border-[var(--gold)]/35 rounded-t-[28px] sm:rounded-[28px] w-full max-w-md p-6 shadow-2xl animate-sheet-up flex flex-col items-center text-center relative overflow-hidden"
-          >
-            <MihrabBackdrop className="opacity-65" />
-            <div className="relative z-10 w-full flex flex-col items-center">
-              <div className="w-10 h-1 bg-[var(--gold)]/30 rounded-full mb-4 sm:hidden" />
-
-              <button
-                onClick={() => setSelectedName(null)}
-                className="absolute top-0 end-0 w-8 h-8 rounded-xl bg-[var(--bg3)] border border-[var(--border2)] text-[var(--text2)] flex items-center justify-center hover:text-[var(--gold2)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <span className="text-[0.7rem] font-bold text-[var(--gold)] px-3 py-0.5 rounded-full bg-[var(--gold)]/10 border border-[var(--gold)]/25">
-                {isRtl ? `الاسم ${toArabicDigits(selectedName.n)} من ٩٩` : `Name ${selectedName.n} of 99`}
-              </span>
-
-              <h2 className="font-quran text-4xl sm:text-5xl text-[var(--gold2)] dir-rtl my-4 text-glow">
-                {selectedName.ar}
-              </h2>
-
-              <h3 className="text-base font-bold text-[var(--text)]">{selectedName.en}</h3>
-              <p className="text-xs text-[var(--gold)] font-medium mt-1">{selectedName.tr}</p>
-
-              <GoldDivider className="w-36 my-4 opacity-70" />
-
-              <div className="w-full bg-[var(--bg3)]/75 border border-[var(--border2)] rounded-2xl p-4 text-xs sm:text-sm text-[var(--text)] text-justify leading-relaxed mb-5">
-                {getMeaning(selectedName)}
-              </div>
-
-              <button
-                onClick={() => handleSpeakName(selectedName.ar)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg hover:brightness-110 active:scale-95 transition-all cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>{isRtl ? 'استمع إلى النطق الصوتي' : 'Listen to Pronunciation'}</span>
-              </button>
-            </div>
-          </div>
+      {filteredNames.length === 0 && (
+        <div className="py-14 text-center text-xs text-[var(--text3)] bg-[var(--bg2)] rounded-3xl border border-[var(--border2)]">
+          {isRtl ? 'لا توجد نتائج' : 'No results'}
         </div>
       )}
     </div>

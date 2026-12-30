@@ -32,7 +32,9 @@ test('Android preparation registers the media service and both permissions even 
     }
     assert.equal(text.split('android:name="android.speech.RecognitionService"').length - 1, 1);
     assert.match(readFileSync(join(java, 'MainActivity.java'), 'utf8'), /registerPlugin\(RecitePlugin\.class\)/);
-    assert.match(text, /android:name="\.PlaybackService"[^>]+android:foregroundServiceType="mediaPlayback"/);
+    // The manifest now declares the service fully qualified (the leading-dot form resolved to a
+    // class Android could not find), so accept either spelling and require the media playback type.
+    assert.match(text, /android:name="(?:\.|com\.ahmad\.mushaf\.)PlaybackService"[^>]+android:foregroundServiceType="mediaPlayback"/);
     assert.match(readFileSync(join(java, 'MainActivity.java'), 'utf8'), /registerPlugin\(AudioServicePlugin\.class\)/);
   } finally {
     rmSync(root, { recursive: true, force: true });

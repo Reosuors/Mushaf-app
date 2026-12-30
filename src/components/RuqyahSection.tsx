@@ -10,6 +10,11 @@ import {
   Timer,
   Loader2,
   ExternalLink,
+  Heart,
+  Moon,
+  Shield,
+  ChevronLeft,
+  MoreVertical,
 } from 'lucide-react';
 import { Reciter } from '../types';
 import { SURAHS } from '../data/surahs';
@@ -55,6 +60,11 @@ export const RuqyahSection: React.FC<Props> = ({ reciters, selectedReciter, onSe
   const st = useSyncExternalStore(subscribeRuqyah, getRuqyahState);
   const itemRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const fontId = localStorage.getItem('quran_font_family') || 'amiri_quran';
+
+  useEffect(() => {
+    document.body.classList.add('ruqyah-open');
+    return () => { document.body.classList.remove('ruqyah-open'); };
+  }, []);
   const fontFamily = (QURAN_FONTS.find((f) => f.id === fontId) || QURAN_FONTS[0]).fontFamily;
 
   useEffect(() => {
@@ -116,9 +126,12 @@ export const RuqyahSection: React.FC<Props> = ({ reciters, selectedReciter, onSe
           <h2 className="font-amiri text-2xl sm:text-3xl font-bold text-[var(--gold2)]">
             الرقية الشرعية
           </h2>
-          <p className="text-xs text-[var(--text2)] mt-1">
-            آيات من القرآن الكريم وأدعية ثابتة عن النبي ﷺ — {toArabicDigits(RUQYAH_LIST.length)} آية
-          </p>
+          <div className="mt-1.5 flex items-center justify-center gap-2 flex-wrap">
+            <span className="ruqyah-count-pill">{toArabicDigits(RUQYAH_LIST.length)} آية</span>
+            <p className="text-xs text-[var(--text2)]">
+              آيات من القرآن الكريم وأدعية ثابتة عن النبي ﷺ
+            </p>
+          </div>
 
           <div className="mt-4 inline-flex p-1 rounded-2xl bg-[var(--bg)]/75 border border-[var(--border2)]">
             {(
@@ -141,6 +154,14 @@ export const RuqyahSection: React.FC<Props> = ({ reciters, selectedReciter, onSe
                 <span>{label}</span>
               </button>
             ))}
+          </div>
+
+          <div className="ruqyah-feats">
+            <span className="ruqyah-feat"><Heart className="w-4 h-4" /><span>طمأنينة وشفاء</span></span>
+            <span className="ruqyah-feat-sep" aria-hidden="true" />
+            <span className="ruqyah-feat"><Moon className="w-4 h-4" /><span>حصن يومي</span></span>
+            <span className="ruqyah-feat-sep" aria-hidden="true" />
+            <span className="ruqyah-feat"><Shield className="w-4 h-4" /><span>آيات وأدعية</span></span>
           </div>
         </div>
       </div>
@@ -274,17 +295,32 @@ export const RuqyahSection: React.FC<Props> = ({ reciters, selectedReciter, onSe
           const ayahs: number[] = [];
           for (let a = r.from; a <= r.to; a++) ayahs.push(a);
           return (
-            <section
-              key={`${r.surah}-${r.from}`}
-              className="ruqyah-block rounded-[22px] border border-[var(--border2)] bg-[var(--bg2)] p-4 sm:p-6 shadow-sm"
-            >
-              <header className="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--gold)]/14">
-                <h3 className="font-amiri text-xl font-bold text-[var(--gold2)]">سورة {s.ar}</h3>
-                <span className="text-[0.7rem] text-[var(--gold2)]/85 bg-[var(--gold)]/10 px-2.5 py-0.5 rounded-full border border-[var(--gold)]/25 font-bold">
-                  {r.from === r.to
-                    ? `الآية ${toArabicDigits(r.from)}`
-                    : `الآيات ${toArabicDigits(r.from)}–${toArabicDigits(r.to)}`}
-                </span>
+            <section key={`${r.surah}-${r.from}`} className="ruqyah-block ruqyah-open-block">
+              {r.surah === 2 && (
+                <div className="ruqyah-picks">
+                  <span className="ruqyah-picks-pill">
+                    <span>مختارات الرقية</span>
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              )}
+              <header className="ruqyah-surah-head">
+                <div className="ruqyah-surah-title">
+                  <h3 className="font-amiri text-xl font-bold text-[var(--gold2)]">سورة {s.ar}</h3>
+                  <span className="ruqyah-surah-meta">
+                    {s.t} · {toArabicDigits(s.a)} آيات
+                  </span>
+                </div>
+                <div className="ruqyah-surah-tools">
+                  <span className="ruqyah-range-pill">
+                    {r.from === r.to
+                      ? `الآية ${toArabicDigits(r.from)}`
+                      : `الآيات ${toArabicDigits(r.from)}–${toArabicDigits(r.to)}`}
+                  </span>
+                  <span className="ruqyah-dots" aria-hidden="true">
+                    <MoreVertical className="w-4 h-4" />
+                  </span>
+                </div>
               </header>
               {r.from === 1 && r.surah !== 1 && r.surah !== 9 && basmala && (
                 <div className="text-center font-quran text-xl text-[var(--gold2)] my-2.5" style={{ fontFamily }}>
@@ -303,7 +339,7 @@ export const RuqyahSection: React.FC<Props> = ({ reciters, selectedReciter, onSe
                       }}
                       data-ruqyah-index={i}
                       onClick={() => mode === 'listen' && playRuqyah(i)}
-                      className={`rounded-2xl px-3 py-2 transition-all ${
+                      className={`ruqyah-ayah rounded-2xl px-3 py-2 mb-1.5 transition-all ${
                         mode === 'listen' ? 'cursor-pointer hover:bg-[var(--bg3)]/50' : ''
                       } ${active ? 'bg-[var(--gold)]/15 ring-1 ring-[var(--gold)]/60 ruqyah-active' : ''}`}
                     >

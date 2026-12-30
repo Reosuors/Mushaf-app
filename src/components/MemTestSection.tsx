@@ -28,6 +28,8 @@ import {
   AlertTriangle,
   BookOpen,
   VolumeX,
+  Flame,
+  Target,
 } from 'lucide-react';
 import {
   evaluateRecitationWithAutoCorrection,
@@ -313,7 +315,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
 
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-bold text-[var(--gold)] bg-[var(--gold)]/10 px-2.5 py-1 rounded-xl border border-[var(--gold)]/20">
-            🔥 {streak} {isRtl ? 'متتابع' : 'Streak'}
+            <Flame className="w-3.5 h-3.5" /> {streak} {isRtl ? 'متتابع' : 'Streak'}
           </span>
         </div>
       </div>
@@ -393,7 +395,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
                 }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
-                  <span>📖</span>
+                  <BookOpen className="w-3.5 h-3.5" />
                   <span>{isRtl ? 'تسميع واسترسال متواصل' : 'Continuous Recitation'}</span>
                 </div>
                 <div className="text-[0.65rem] text-[var(--text2)] mt-0.5">
@@ -411,7 +413,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
                 }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
-                  <span>🎯</span>
+                  <Target className="w-3.5 h-3.5" />
                   <span>{isRtl ? 'تحدي استحضار الآية التالية' : 'Next Ayah Recall'}</span>
                 </div>
                 <div className="text-[0.65rem] text-[var(--text2)] mt-0.5">
@@ -426,7 +428,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-[var(--text)] block">
-                  {isRtl ? '⚡ استرسال تلقائي للآية التالية' : 'Auto-Advance to Next Verse'}
+                  {isRtl ? 'استرسال تلقائي للآية التالية' : 'Auto-Advance to Next Verse'}
                 </span>
                 <span className="text-[0.65rem] text-[var(--text2)]">
                   {isRtl
@@ -438,7 +440,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
                 type="button"
                 onClick={() => setAutoAdvance(!autoAdvance)}
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer flex items-center ${
-                  autoAdvance ? 'bg-emerald-500 justify-end' : 'bg-[var(--bg4)] justify-start'
+                  autoAdvance ? 'bg-[var(--gold)] justify-end' : 'bg-[var(--bg4)] justify-start'
                 }`}
               >
                 <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -448,7 +450,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
             <div className="flex items-center justify-between pt-2 border-t border-[var(--border2)]">
               <div>
                 <span className="text-xs font-bold text-[var(--text)] block">
-                  {isRtl ? '🎙️ استماع صوتي مستمر' : 'Continuous Voice Listening'}
+                  {isRtl ? 'استماع صوتي مستمر' : 'Continuous Voice Listening'}
                 </span>
                 <span className="text-[0.65rem] text-[var(--text2)]">
                   {isRtl ? 'تشغيل الميكروفون تلقائياً لكل آية بعد منح الإذن' : 'Uses your microphone on each verse after permission is granted'}
@@ -478,7 +480,7 @@ export const MemTestSection: React.FC<MemTestSectionProps> = ({ lang, onBack }) 
             ) : (
               <>
                 <Sparkles className="w-4 h-4 fill-black" />
-                <span>{isRtl ? 'ابدأ التسميع والتصحيح الآن 🚀' : 'Start Reciting Now 🚀'}</span>
+                <span>{isRtl ? 'ابدأ التسميع والتصحيح الآن' : 'Start Reciting Now'}</span>
               </>
             )}
           </button>

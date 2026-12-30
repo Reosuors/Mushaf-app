@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Section, DesignStyleId } from '../types';
 import { TRANSLATIONS } from '../data/translations';
-import { Palette, ChevronDown, Check, Search, HardDrive, Menu } from 'lucide-react';
+import { ChevronDown, Check, Search, HardDrive, Menu, Moon, Globe, CalendarDays } from 'lucide-react';
 import { MushafLogoEmblem, SectionIcon } from './IslamicOrnaments';
 import { hapticFeedback } from '../utils/haptics';
 
@@ -14,6 +14,8 @@ interface TopBarProps {
   onOpenThemeModal: () => void;
   onOpenOfflineModal?: () => void;
   onOpenDrawerMenu?: () => void;
+  onOpenLanguageSheet?: () => void;
+  compact?: boolean;
   onLogoClick: () => void;
 }
 
@@ -26,6 +28,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenThemeModal,
   onOpenOfflineModal,
   onOpenDrawerMenu,
+  onOpenLanguageSheet,
+  compact = false,
   onLogoClick,
 }) => {
   const [hijriDate, setHijriDate] = useState<string>('');
@@ -103,19 +107,31 @@ export const TopBar: React.FC<TopBarProps> = ({
   );
 
   return (
-    <header className="h-[58px] bg-[var(--bg)]/88 backdrop-blur-xl border-b border-[var(--gold)]/18 flex items-center justify-between px-3 sm:px-5 shrink-0 relative z-50 transition-colors">
-      {/* Subtle top-edge golden filament */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px]"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--gold) 32%, transparent) 50%, transparent 100%)',
-        }}
-        aria-hidden="true"
-      />
+    <header className={`mhdr ${compact ? 'mhdr-compact' : ''}`}>
+      {/* Mockup header: a row of circular glass icon buttons over the night scene */}
+      <div className="mhdr-row">
+        <button
+          id="theme-toggle-btn"
+          onClick={onOpenThemeModal}
+          className="mhdr-ic"
+          title={isRtl ? 'المظهر والتصميم والخطوط' : 'Themes & Layouts'}
+          aria-label="Change Theme"
+        >
+          <Moon className="w-[18px] h-[18px]" />
+        </button>
 
-      {/* Start: Menu Trigger + Calligraphic Mushaf Brand Lockup */}
-      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        {compact && onOpenOfflineModal && (
+          <button
+            id="offline-manager-btn"
+            onClick={onOpenOfflineModal}
+            className="mhdr-ic"
+            title={isRtl ? 'التحميل والأوفلاين' : 'Offline Manager'}
+            aria-label="Offline Manager"
+          >
+            <HardDrive className="w-[18px] h-[18px]" />
+          </button>
+        )}
+
         {onOpenDrawerMenu && (
           <button
             id="topbar-drawer-menu-btn"
@@ -123,123 +139,22 @@ export const TopBar: React.FC<TopBarProps> = ({
               hapticFeedback.tap();
               onOpenDrawerMenu();
             }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0 ${
-              currentDesignStyle === 'drawer' || currentDesignStyle === 'minimal'
-                ? 'bg-gradient-to-br from-[var(--gold)] to-[var(--gold2)] text-black shadow-md'
-                : 'bg-[var(--bg2)] border border-[var(--border2)] text-[var(--text2)] hover:border-[var(--gold)]/60 hover:text-[var(--gold2)]'
-            }`}
+            className="mhdr-ic"
             title={isRtl ? 'القائمة الرئيسية' : 'Main Menu'}
             aria-label="Open Navigation Menu"
           >
-            <Menu className="w-[18px] h-[18px] stroke-[2.2]" />
+            <Menu className="w-[19px] h-[19px] stroke-[2.1]" />
           </button>
         )}
 
-        <button
-          id="app-logo-btn"
-          onClick={onLogoClick}
-          className="group flex items-center gap-2 cursor-pointer py-1 shrink-0"
-        >
-          <MushafLogoEmblem className="w-7 h-7 transition-transform duration-300 group-hover:rotate-12" />
-          <div className="flex flex-col items-start leading-none">
-            <span className="font-amiri text-[1.4rem] font-bold text-[var(--gold2)] group-hover:text-[var(--gold3)] transition-colors tracking-wide">
-              {t.logo || 'مصحف'}
-            </span>
-          </div>
-        </button>
-
-        {!isOnline && (
-          <div
-            title={isRtl ? 'وضع عدم الاتصال' : 'Offline mode'}
-            className="flex items-center gap-1 text-[0.64rem] px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-400 font-semibold shrink-0"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span className="hidden xs:inline">{isRtl ? 'أوفلاين' : 'Offline'}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Center: Architectural Desktop Navigation Pill */}
-      {onSelectSection && (
-        <nav
-          aria-label="Desktop Navigation"
-          className="hidden lg:flex items-center gap-0.5 bg-[var(--bg2)]/90 px-1.5 py-1 rounded-full border border-[var(--border2)] shadow-inner"
-        >
-          {navItems.map((item) => {
-            const isActive = currentSection === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  hapticFeedback.navigation();
-                  onSelectSection(item.id);
-                }}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isActive
-                    ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black shadow-[0_2px_12px_rgba(212,175,55,0.35)]'
-                    : 'text-[var(--text2)] hover:text-[var(--gold2)] hover:bg-[var(--bg3)]/70'
-                }`}
-              >
-                <SectionIcon id={item.id} active={isActive} className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
-      {/* End: Hijri Date + Utility Actions */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {hijriDate && (
-          <div
-            id="hijri-date-badge"
-            className="hidden sm:flex items-center text-[0.7rem] font-amiri font-bold text-[var(--gold2)]/90 px-2.5 py-1 bg-[var(--bg2)] border border-[var(--gold)]/20 rounded-full whitespace-nowrap"
-          >
-            {hijriDate}
-          </div>
-        )}
-
-        {onOpenOfflineModal && (
-          <button
-            id="offline-manager-btn"
-            onClick={onOpenOfflineModal}
-            className="w-9 h-9 rounded-xl bg-[var(--bg2)] border border-[var(--border2)] flex items-center justify-center text-[var(--text2)] hover:text-[var(--gold2)] hover:border-[var(--gold)]/55 transition-all cursor-pointer active:scale-95"
-            title={isRtl ? 'التحميل والأوفلاين' : 'Offline Manager'}
-            aria-label="Offline Manager"
-          >
-            <HardDrive className="w-4 h-4" />
-          </button>
-        )}
-
-        <button
-          id="theme-toggle-btn"
-          onClick={onOpenThemeModal}
-          className="w-9 h-9 rounded-xl bg-[var(--bg2)] border border-[var(--border2)] flex items-center justify-center text-[var(--gold)] hover:text-[var(--gold2)] hover:border-[var(--gold)]/60 hover:bg-[var(--gold)]/10 transition-all cursor-pointer active:scale-95"
-          title={isRtl ? 'المظهر والتصميم والخطوط' : 'Themes & Layouts'}
-          aria-label="Change Theme"
-        >
-          <Palette className="w-4 h-4" />
-        </button>
-
-        {/* Language selector */}
         <div className="relative" ref={langRef}>
           <button
             id="lang-selector-btn"
-            onClick={() => setLangOpen(!langOpen)}
-            className={`flex items-center gap-1 bg-[var(--bg2)] border text-[var(--text2)] px-2.5 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 hover:border-[var(--gold)]/60 hover:text-[var(--text)] ${
-              langOpen
-                ? 'border-[var(--gold)] text-[var(--gold2)] bg-[var(--gold)]/10'
-                : 'border-[var(--border2)]'
-            }`}
+            onClick={() => (onOpenLanguageSheet ? onOpenLanguageSheet() : setLangOpen(!langOpen))}
+            className={`mhdr-ic ${langOpen ? 'mhdr-ic-on' : ''}`}
             aria-label="Select Language"
           >
-            <span className="text-sm leading-none">{t.flag}</span>
-            <span className="hidden xs:inline text-[0.72rem] font-bold">{t.name}</span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                langOpen ? 'rotate-180 opacity-90' : 'opacity-60'
-              }`}
-            />
+            <Globe className="w-[18px] h-[18px]" />
           </button>
 
           {langOpen && (
@@ -284,6 +199,50 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Mosque skyline behind the wordmark, as in the picture */}
+      <div className="mhdr-mosque" aria-hidden="true" />
+
+      {/* Gold calligraphic wordmark, as in the picture */}
+      <div className="mhdr-brand">
+        <button onClick={onLogoClick} className="mhdr-word font-amiri" aria-label={t.logo || 'مصحف'}>
+          {t.logo || 'مصحف'}
+        </button>
+        {hijriDate && (
+          <span className="mhdr-date">
+            <CalendarDays className="mhdr-date-ic w-3 h-3" />
+            <span>{hijriDate}</span>
+            <span className="mhdr-date-dot">·</span>
+            <span>{new Date().toLocaleDateString('ar', { day: 'numeric', month: 'long' })}</span>
+          </span>
+        )}
+      </div>
+
+      {/* Desktop-only section pill row (unchanged behaviour) */}
+      {onSelectSection && (
+        <nav aria-label="Desktop Navigation" className="hidden lg:flex items-center justify-center gap-0.5 bg-[var(--bg2)]/90 px-1.5 py-1 rounded-full border border-[var(--border2)] mx-auto mt-1 w-fit">
+          {navItems.map((item) => {
+            const isActive = currentSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  hapticFeedback.navigation();
+                  onSelectSection(item.id);
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[var(--gold)] to-[var(--gold2)] text-black shadow-[0_2px_12px_rgba(212,175,55,0.35)]'
+                    : 'text-[var(--text2)] hover:text-[var(--gold2)] hover:bg-[var(--bg3)]/70'
+                }`}
+              >
+                <SectionIcon id={item.id} active={isActive} className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </header>
   );
 };

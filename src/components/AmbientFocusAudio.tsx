@@ -182,7 +182,7 @@ export const AmbientFocusAudio: React.FC<AmbientFocusAudioProps> = ({ lang }) =>
   return (
     <>
       {/* Floating Mini Ambient Trigger Button */}
-      <div className="fixed bottom-24 sm:bottom-20 right-4 sm:right-6 z-40">
+      <div className="fixed bottom-28 sm:bottom-24 right-4 sm:right-6 z-40">
         <button
           onClick={() => setIsOpen(!isOpen)}
           className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl shadow-xl backdrop-blur-md border transition-all hover:scale-105 active:scale-95 cursor-pointer ${
@@ -202,7 +202,7 @@ export const AmbientFocusAudio: React.FC<AmbientFocusAudioProps> = ({ lang }) =>
       {/* Ambient Sound Control Drawer / Modal */}
       {isOpen && (
         <div 
-          className="fixed bottom-36 sm:bottom-32 right-4 sm:right-6 z-50 w-80 bg-[var(--bg)]/95 backdrop-blur-xl border border-[var(--border2)] rounded-3xl p-5 shadow-2xl space-y-4 animate-fadeIn text-[var(--text)]"
+          className="fixed bottom-40 sm:bottom-36 right-4 sm:right-6 z-50 w-80 bg-[var(--bg)]/95 backdrop-blur-xl border border-[var(--border2)] rounded-3xl p-5 shadow-2xl space-y-4 animate-fadeIn text-[var(--text)]"
           dir={isRtl ? 'rtl' : 'ltr'}
         >
           {/* Header */}

@@ -2,7 +2,7 @@ import { ClassicPageJump } from './ClassicPageJump';
 import React, { useState, useEffect } from 'react';
 import { SURAHS } from '../data/surahs';
 import { TRANSLATIONS } from '../data/translations';
-import { ReadingProgressTracker } from './ReadingProgressTracker';
+import { ReadingProgressTracker, ContinueReadingCard } from './ReadingProgressTracker';
 import { loadReadingProgress } from '../utils/readingProgress';
 import { normalizeArabic } from '../utils/quranSearch';
 import {
@@ -42,6 +42,7 @@ interface QuranSectionProps {
   onOpenRepeatModal: (surahNumber?: number) => void;
   onOpenOfflineManager?: () => void;
   onOpenKhatmahModal?: () => void;
+  onOpenBookmarks?: () => void;
 }
 
 export const QuranSection: React.FC<QuranSectionProps> = ({
@@ -54,6 +55,7 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
   onOpenRepeatModal,
   onOpenOfflineManager,
   onOpenKhatmahModal,
+  onOpenBookmarks,
 }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.ar;
   const ui = getUIStrings(lang);
@@ -111,16 +113,20 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
   });
 
   return (
-    <div className="p-3.5 sm:p-6 max-w-5xl mx-auto pb-24 space-y-5 animate-fade-in">
+    <div className="p-3 sm:p-6 max-w-5xl mx-auto pb-24 space-y-4 animate-fade-in">
       {/* Illuminated Daily Ayah Manuscript Hero */}
       {!searchQuery && filterMode === 'all' && (
-        <section className="relative rounded-[26px] overflow-hidden border border-[var(--gold)]/32 bg-gradient-to-b from-[var(--bg3)]/90 via-[var(--bg2)] to-[var(--bg2)] p-5 sm:p-7 shadow-[0_18px_48px_-22px_rgba(0,0,0,0.85)]">
+        <section className="mq-hero relative rounded-[26px] overflow-hidden border border-[var(--gold)]/32 bg-gradient-to-b from-[var(--bg3)]/90 via-[var(--bg2)] to-[var(--bg2)] p-5 sm:p-7 shadow-[0_18px_48px_-22px_rgba(0,0,0,0.85)]">
           {/* Fine inner manuscript hairline border */}
           <div
             className="pointer-events-none absolute inset-[7px] rounded-[20px] border border-[var(--gold)]/16"
             aria-hidden="true"
           />
           <MihrabBackdrop className="opacity-80" />
+          <span className="mq-corner mq-corner-tl" aria-hidden="true" />
+          <span className="mq-corner mq-corner-tr" aria-hidden="true" />
+          <span className="mq-corner mq-corner-bl" aria-hidden="true" />
+          <span className="mq-corner mq-corner-br" aria-hidden="true" />
 
           <div className="relative z-10 flex flex-col items-center text-center space-y-3.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--bg)]/65 border border-[var(--gold)]/30 text-[0.7rem] font-bold text-[var(--gold2)]">
@@ -134,7 +140,7 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
               </span>
             </div>
 
-            <p className="font-quran text-[1.45rem] sm:text-[1.85rem] text-[var(--text)] leading-[2.2] max-w-2xl dir-rtl text-glow px-1">
+            <p className="mq-hero-verse font-quran text-[1.45rem] sm:text-[1.85rem] text-[var(--text)] leading-[2.2] max-w-2xl dir-rtl text-glow px-1">
               {dailyText ? (
                 <>
                   <span className="text-[var(--gold)]/80 select-none">﴿ </span>
@@ -148,9 +154,13 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
               )}
             </p>
 
-            <GoldDivider className="w-40 opacity-75" />
+            <div className="mq-divider" aria-hidden="true">
+              <span className="mq-divider-line" />
+              <span className="mq-divider-gem"><i /></span>
+              <span className="mq-divider-line" />
+            </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+            <div className="mq-hero-actions flex flex-wrap items-center justify-center gap-2 pt-0.5">
               <button
                 onClick={() => {
                   hapticFeedback.navigation();
@@ -179,29 +189,28 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
         </section>
       )}
 
-      {/* Continue Reading & Bookmarks Ribbon */}
-      {!searchQuery && filterMode === 'all' && (
-        <ReadingProgressTracker
-          lang={lang}
-          onResumeReading={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
-          onSelectBookmark={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
-          onResumeLastRead={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
-        />
-      )}
-
-      {/* Search & Quick Study Tools Row */}
+      {/* Search row exactly as the picture draws it: round sparkle, then the field */}
       <div className="space-y-2.5">
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          {/* Surah Search Input */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[var(--gold)]/70 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={onOpenGlobalSearch}
+            aria-label={t.globalAyahSearch || 'Search Ayahs'}
+            className="w-[48px] h-[48px] shrink-0 rounded-full grid place-items-center bg-[var(--bg2)] border border-[var(--gold)]/28 text-[var(--gold2)] shadow-[0_6px_18px_-8px_rgba(0,0,0,.8)] active:scale-95 transition-all cursor-pointer"
+          >
+            <Sparkles className="w-[18px] h-[18px]" />
+          </button>
+
+          <div className="relative flex-1 min-w-0">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.searchSurahPh || (isRtl ? 'ابحث باسم السورة أو رقمها...' : 'Search surah by name or number...')}
-              className="w-full bg-[var(--bg2)] border border-[var(--border2)] text-[var(--text)] placeholder:text-[var(--text3)] ps-10 pe-9 py-2.5 rounded-2xl text-xs sm:text-sm outline-none focus:border-[var(--gold)] transition-colors min-h-[46px]"
+              placeholder={t.searchSurahPh || (isRtl ? 'ابحث عن سورة...' : 'Search for a surah...')}
+              className="w-full bg-[var(--bg2)] border border-[var(--border2)] text-[var(--text)] placeholder:text-[var(--text3)] ps-14 pe-4 py-2.5 rounded-full text-xs sm:text-sm outline-none focus:border-[var(--gold)] transition-colors min-h-[48px]"
             />
+            <span className="absolute start-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full grid place-items-center bg-[var(--bg3)] border border-[var(--gold)]/22 text-[var(--gold)] pointer-events-none">
+              <Search className="w-4 h-4" />
+            </span>
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
@@ -211,39 +220,27 @@ export const QuranSection: React.FC<QuranSectionProps> = ({
               </button>
             )}
           </div>
-
-          {/* Quick Study Tools */}
-          <div className="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
-            <button
-              onClick={onOpenGlobalSearch}
-              className="bg-[var(--bg2)] border border-[var(--border2)] text-[var(--text2)] hover:text-[var(--gold2)] hover:border-[var(--gold)]/60 px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 min-h-[46px]"
-              title={t.globalAyahSearch || 'Search Ayahs'}
-            >
-              <Hash className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
-              <span className="truncate">{isRtl ? 'بحث آية' : 'Search Ayah'}</span>
-            </button>
-
-            <button
-              onClick={onOpenMemorizationTest}
-              className="bg-[var(--gold)]/10 border border-[var(--gold)]/35 text-[var(--gold2)] hover:bg-[var(--gold)]/18 px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 min-h-[46px]"
-              title={t.memTitle || 'Memorization Test'}
-            >
-              <Brain className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
-              <span className="truncate">{t.memTitle || (isRtl ? 'الحفظ' : 'Memorize')}</span>
-            </button>
-
-            {onOpenOfflineManager && (
-              <button
-                onClick={onOpenOfflineManager}
-                className="bg-[var(--bg2)] border border-[var(--border2)] hover:border-[var(--gold)]/60 text-[var(--text2)] hover:text-[var(--gold2)] px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 min-h-[46px]"
-                title={ui.offlineManagerTitle}
-              >
-                <HardDrive className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
-                <span className="font-mono text-[0.72rem]">{downloadedSurahs.length}/114</span>
-              </button>
-            )}
-          </div>
         </div>
+
+      {/* Continue Reading & Bookmarks Ribbon */}
+      {!searchQuery && filterMode === 'all' && (
+        <ReadingProgressTracker
+          lang={lang}
+          showContinue={false}
+          onResumeReading={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
+          onSelectBookmark={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
+          onResumeLastRead={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
+          onOpenAllBookmarks={onOpenBookmarks}
+        />
+      )}
+
+      {/* Continue reading sits in its own card, as in the picture */}
+      {!searchQuery && filterMode === 'all' && (
+        <ContinueReadingCard
+          lang={lang}
+          onResumeReading={(surahNumber, ayahNumber) => onSelectSurah(surahNumber, ayahNumber)}
+        />
+      )}
 
         {/* Index Controls: Surahs vs Juz + Offline Filter + Page Jump */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
